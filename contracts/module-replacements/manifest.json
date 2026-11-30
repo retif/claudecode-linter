@@ -1,22 +1,22 @@
 {
 	"source": "https://github.com/es-tooling/module-replacements",
 	"ref": "main",
-	"fetchedAt": "2026-09-03T10:24:05.712Z",
+	"fetchedAt": "2026-11-30T17:33:38.718Z",
 	"sources": {
 		"native.json": {
 			"url": "https://raw.githubusercontent.com/es-tooling/module-replacements/main/manifests/native.json",
-			"sha256": "4eb70ebdc5711fb43919f94db31607b5fdaac43263cd0a8b258ace273beb62f1",
-			"mappings": 313
+			"sha256": "059ef2c34cf719251f88f5381c7e523bc2c6b3259e0b6daab5f25735547fd7fe",
+			"mappings": 346
 		},
 		"micro-utilities.json": {
 			"url": "https://raw.githubusercontent.com/es-tooling/module-replacements/main/manifests/micro-utilities.json",
-			"sha256": "66460ae3bab5b0476ab00c3d511b04920670afebcc7bc443c0005bb0c3629cfc",
-			"mappings": 130
+			"sha256": "215afe8c53b47621fc4d33967ab9256e9efbd33c27d6ffcb0755b9f761432953",
+			"mappings": 199
 		},
 		"preferred.json": {
 			"url": "https://raw.githubusercontent.com/es-tooling/module-replacements/main/manifests/preferred.json",
-			"sha256": "06ed5132b2b36fac24c6c216de4d0bae57531fbddc2b1f37dd1342c6d89b06d0",
-			"mappings": 465
+			"sha256": "4be5a993caefbd7aafdea2f247e0a18c06105ea42dded32afbd9eb9bac6676b8",
+			"mappings": 486
 		}
 	}
 }
