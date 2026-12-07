@@ -18,7 +18,7 @@ steps:
   # 1. Install + check for new version
   # ----------------------------------------------------------------
   check-version:
-    image: node:20
+    image: node:22
     commands:
       - echo "▸ arch=$(uname -m)"
       - bash ci/check-version.sh
@@ -27,7 +27,7 @@ steps:
   # 2. Extract contracts + generate + build + test
   # ----------------------------------------------------------------
   build:
-    image: node:20
+    image: node:22
     environment:
       FORCE_CONTRACTS: ${CI_PIPELINE_PARAM_FORCE_CONTRACTS:-0}
     commands:
@@ -39,7 +39,7 @@ steps:
   #    (single step — Woodpecker only injects secrets into one step)
   # ----------------------------------------------------------------
   release:
-    image: node:20
+    image: node:22
     environment:
       # Single token env var across CI + local (oleks/emmett#44). The Woodpecker
       # secret may still be named `gitea_token`; we expose it as $REGISTRY_TOKEN

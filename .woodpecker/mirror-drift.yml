@@ -43,7 +43,7 @@ when:
 
 steps:
   check-mirror-drift:
-    image: node:20
+    image: node:22
     environment:
       # Drift right after a merge is normal and clears when the release is cut.
       # Drift that has SAT is the bug. Fail once the oldest unmirrored commit

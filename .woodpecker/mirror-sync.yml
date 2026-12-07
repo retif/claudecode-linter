@@ -30,7 +30,7 @@ when:
 
 steps:
   mirror-sync:
-    image: node:20
+    image: node:22
     environment:
       # Single token env var across CI + local (oleks/emmett#44); the Woodpecker
       # secret is still named gitea_token. Never echoed by the script.

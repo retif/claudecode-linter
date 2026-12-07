@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: npm ci
@@ -131,7 +131,7 @@ jobs:
       - name: Publish to npm
         if: steps.check.outputs.skip == 'false'
         run: |
-          # Trusted publishing (OIDC) needs npm >= 11.5.1; setup-node's Node 20 ships npm 10.
+          # Trusted publishing (OIDC) needs npm >= 11.5.1; setup-node's Node 22 ships npm 10.
           # Pinned to 11: npm 12 requires Node >= 22 and refuses to install here.
           npm install -g npm@11
           npm publish --ignore-scripts --access public --provenance
