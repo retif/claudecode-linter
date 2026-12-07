@@ -3,6 +3,16 @@ import type { Fixer, LinterConfig } from "../types.js";
 import { toKebabCase, isKebabCase } from "../utils/kebab-case.js";
 import { formatMarkdown } from "../utils/prettier.js";
 
+/** True when `value` alone is valid YAML for a flow sequence or mapping. */
+function parsesAsCollection(value: string): boolean {
+  try {
+    const parsed: unknown = parseYaml(value);
+    return typeof parsed === "object" && parsed !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Pre-parse fixer: fix common YAML syntax errors in raw frontmatter lines
  * before attempting to parse. This allows fixing files that would otherwise
@@ -21,6 +31,11 @@ function preParseFixFrontmatter(fmLines: string[]): string[] {
     if (/^["'].*["']$/.test(value)) return line;
     // Multi-line scalar indicators
     if (/^[|>]/.test(value)) return line;
+    // A flow sequence or mapping (`skills: [a, b]`, `x: {k: v}`) that already
+    // parses is a list or object, not a string with a stray bracket. Quoting
+    // it would turn `skills: [deploy, rollback]` into the single string
+    // "[deploy, rollback]" (oleks/claudecode-linter#59).
+    if (/^[{[]/.test(value) && parsesAsCollection(value)) return line;
 
     // Needs quoting if value contains: colon-space, or starts with special YAML chars
     const needsQuoting =
