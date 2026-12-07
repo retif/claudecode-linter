@@ -1,7 +1,7 @@
 {
 	"name": "claudecode-linter",
 	"version": "2.1.332",
-	"description": "Standalone linter for Claude Code plugins and configuration files",
+	"description": "Lint Claude Code plugins and config (plugin.json, skills, agents, hooks, MCP, settings, CLAUDE.md) against the schemas Claude Code itself enforces, and catch broken references it ignores silently.",
 	"type": "module",
 	"bin": {
 		"claudecode-linter": "dist/index.js"
@@ -40,7 +40,14 @@
 	],
 	"keywords": [
 		"claude-code",
+		"claude",
+		"anthropic",
 		"plugin",
+		"skills",
+		"agents",
+		"hooks",
+		"mcp",
+		"json-schema",
 		"linter",
 		"fixer",
 		"cli"
