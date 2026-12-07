@@ -40,7 +40,7 @@ acme-tools/hooks/hooks.json
   warn   Hook command in PreToolUse references "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh", which does not exist (/work/acme-tools/scripts/guard.sh)  hooks-json/script-exists:1:14
 
 acme-tools/.mcp.json
-  error  /mcpServers/acme-api/type: must equal "sse"  mcp-json/schema-valid:1:3
+  error  /mcpServers/acme-api/type: must be one of ["stdio", "sse", "sse-ide", "ws-ide", "http", "streamable-http", "ws", "sdk", "claudeai-proxy"]  mcp-json/schema-valid:1:3
   warn   Server "acme-api" has URL but type is "websocket" (expected one of http, streamable-http)  mcp-json/type-matches-transport:1:19
 
 acme-tools/skill/rollback/SKILL.md
