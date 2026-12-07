@@ -120,6 +120,7 @@ Where a file lives decides what it may contain. `claudecode-linter` classifies e
 ### Quality and conventions
 
 The remaining rules are advice rather than load failures:
+
 - **Naming:** kebab-case names, valid semver, an SPDX licence.
 - **Descriptions:** a skill or agent description that tells Claude when to use it, kept within the length Claude Code's skill listing shows before it truncates.
 - **Tools and permissions:** known tool names in `allowed-tools`, and permission rules with valid syntax.
@@ -228,6 +229,7 @@ rules:
 `claudecode-linter` is a **static analyzer**. It parses the files it inspects and never runs them: no hooks are executed, no MCP servers are started, and there is no `eval` or `child_process`. Linting trusted code needs no isolation.
 
 For **untrusted** plugins, especially with `--fix` (which writes to disk), run it confined. It is verified to work fully confined:
+
 - no network;
 - a read-only root filesystem;
 - all capabilities dropped and `no-new-privileges`;
