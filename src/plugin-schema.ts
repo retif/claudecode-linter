@@ -231,8 +231,10 @@ export function summarizeErrors(errors: ErrorObject[]): ErrorObject[] {
 		.sort((a, b) => a.schemaPath.length - b.schemaPath.length);
 
 	const dropped = new Set<ErrorObject>();
+	const replacements = new Map<ErrorObject, ErrorObject>();
 
 	for (const union of unions) {
+		if (dropped.has(union)) continue;
 		// Children of this union have schemaPath starting with `<unionPath>/<N>/`.
 		// AJV emits schemaPath like "#/properties/mcpServers/anyOf" for the union
 		// summary and "#/properties/mcpServers/anyOf/2/required" for branch 2's
@@ -252,22 +254,49 @@ export function summarizeErrors(errors: ErrorObject[]): ErrorObject[] {
 			byBranch.set(branchIdx, arr);
 		}
 
+		// A discriminator no branch accepts (`type: "websocket"` on an MCP
+		// server): every branch fails a const/enum on the same field, all at
+		// the same depth, so "furthest branch" degenerates to "first branch"
+		// and the user was told `type: must equal "sse"`
+		// (oleks/claudecode-linter#60). Report the field once, with every value
+		// any branch would have accepted.
+		const disc = discriminatorError(union, byBranch);
+		if (disc) {
+			for (const c of children) dropped.add(c);
+			replacements.set(union, disc);
+			continue;
+		}
+
 		// Pick the branch the user got the furthest into. We measure "furthest"
 		// as the depth of each branch's *shallowest* error: a branch that failed
 		// only deep inside means we matched the outer shape (e.g. value is an
 		// object, but a nested transport type is wrong) — strong signal of intent.
 		// Counting errors flatly would mislead since nested anyOfs fan out.
+		//
+		// Before depth, though: a branch whose discriminator rejected the value
+		// (`type: must equal "stdio"` for an http server) is not the shape the
+		// user meant, however shallow its other errors are. Prefer the branches
+		// with the fewest const/enum failures on the union's own direct fields
+		// (oleks/claudecode-linter#60).
 		let bestBranch: string | null = null;
 		let bestDepth = -1;
+		let bestDisc = Infinity;
 		for (const [branch, errs] of byBranch) {
 			let minDepth = Infinity;
+			let disc = 0;
 			for (const e of errs) {
 				const depth = e.schemaPath
 					.slice(prefix.length + branch.length + 1)
 					.split("/").length;
 				if (depth < minDepth) minDepth = depth;
+				if (
+					(e.keyword === "const" || e.keyword === "enum") &&
+					isDirectChild(union.instancePath, e.instancePath)
+				)
+					disc++;
 			}
-			if (minDepth > bestDepth) {
+			if (disc < bestDisc || (disc === bestDisc && minDepth > bestDepth)) {
+				bestDisc = disc;
 				bestDepth = minDepth;
 				bestBranch = branch;
 			}
@@ -291,14 +320,66 @@ export function summarizeErrors(errors: ErrorObject[]): ErrorObject[] {
 	// Final pass: drop the rejected branches and dedupe identical errors.
 	const seen = new Set<string>();
 	const out: ErrorObject[] = [];
-	for (const e of errors) {
-		if (dropped.has(e)) continue;
+	for (const raw of errors) {
+		if (dropped.has(raw)) continue;
+		const e = replacements.get(raw) ?? raw;
 		const sig = `${e.instancePath}|${e.keyword}|${JSON.stringify(e.params)}`;
 		if (seen.has(sig)) continue;
 		seen.add(sig);
 		out.push(e);
 	}
 	return out;
+}
+
+/** True when `child` is `parent` plus exactly one JSON Pointer segment. */
+function isDirectChild(parent: string, child: string): boolean {
+	if (!child.startsWith(`${parent}/`)) return false;
+	return !child.slice(parent.length + 1).includes("/");
+}
+
+/**
+ * When EVERY branch of a failed union rejects the same field through a
+ * `const` or `enum`, that field is the discriminator and its value matches no
+ * branch. Return one `enum` error at that field listing every value the
+ * branches accept, or null when the branches disagree about what failed.
+ */
+function discriminatorError(
+	union: ErrorObject,
+	byBranch: Map<string, ErrorObject[]>,
+): ErrorObject | null {
+	if (byBranch.size < 2) return null;
+	let common: Set<string> | null = null;
+	const allowed = new Map<string, unknown[]>();
+	for (const errs of byBranch.values()) {
+		const paths = new Set<string>();
+		for (const e of errs) {
+			const p = e.params as Record<string, unknown>;
+			let values: unknown[] | null = null;
+			if (e.keyword === "const") values = [p.allowedValue];
+			else if (e.keyword === "enum")
+				values = (p.allowedValues as unknown[] | undefined) ?? null;
+			if (!values || e.instancePath === union.instancePath) continue;
+			paths.add(e.instancePath);
+			const acc = allowed.get(e.instancePath) ?? [];
+			for (const v of values) if (!acc.includes(v)) acc.push(v);
+			allowed.set(e.instancePath, acc);
+		}
+		const prev: Set<string> | null = common;
+		const next: Set<string> = prev
+			? new Set([...prev].filter((x: string) => paths.has(x)))
+			: paths;
+		if (next.size === 0) return null;
+		common = next;
+	}
+	if (!common) return null;
+	const path = [...(common as Set<string>)].sort((a, b) => a.length - b.length)[0];
+	return {
+		keyword: "enum",
+		instancePath: path,
+		schemaPath: union.schemaPath,
+		params: { allowedValues: allowed.get(path) ?? [] },
+		message: "must be equal to one of the allowed values",
+	};
 }
 
 /** Format an Ajv error as a human-readable single-line message. */

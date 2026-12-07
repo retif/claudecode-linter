@@ -253,6 +253,28 @@ describe("mcp-json linter", () => {
     const mcp = (server: unknown) =>
       JSON.stringify({ mcpServers: { srv: server } });
 
+    // oleks/claudecode-linter#60: a `type` no transport accepts used to be
+    // reported against whichever branch came first ("must equal \"sse\"").
+    describe("unknown transport type (#60)", () => {
+      it("reports one error listing every accepted type", () => {
+        const errs = schemaErrors(
+          mcp({ type: "websocket", url: "https://example.com/mcp" }),
+        );
+        expect(errs).toHaveLength(1);
+        expect(errs[0].message).toContain("/mcpServers/srv/type: must be one of");
+        for (const t of ["stdio", "sse", "http", "streamable-http"]) {
+          expect(errs[0].message).toContain(`"${t}"`);
+        }
+        expect(errs[0].message).not.toContain("must equal");
+      });
+
+      it("still points at the chosen branch when the type is valid", () => {
+        const errs = schemaErrors(mcp({ type: "http" }));
+        expect(errs.some((e) => e.message.includes('"url"'))).toBe(true);
+        expect(errs.some((e) => e.message.includes("must be one of"))).toBe(false);
+      });
+    });
+
     describe("transport union branches", () => {
       // --- stdio ---
       it("stdio: minimal valid config produces no schema-valid error", () => {
