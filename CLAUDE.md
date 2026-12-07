@@ -69,12 +69,12 @@ tests/
 3. **monitors/monitors.json** — `E.array(M09())` where the wrapping array is located via the "Monitor names must be unique" anchor.
 4. **settings.json** — `y.object({...}).passthrough()` located via the "JSON Schema reference for Claude Code settings" describe anchor.
 5. **skill/agent/command frontmatter** — per-artifact frontmatter objects located via field-specific describe anchors.
-6. **`.mcp.json`** — `y.object({mcpServers:y.record(y.string(), <server-union>)})` located via the `mcpServers:y.record(y.string(),` source anchor. The server union is a `z.union` of transport configs (stdio / sse / http / streamable-http / …).
+6. **`.mcp.json`** — `{mcpServers: record(string, <server-union>)}`. The server union (a `z.union` of stdio / sse / http / streamable-http / … transports) is located directly: its stdio member is the only object with `command:…min(1,"Command cannot be empty")`, and the union is the unique `<lazy>(()=>y.union([<stdio>(),…` binding. 2.1.334 dropped the dedicated `y.object({mcpServers:y.record(y.string(),<union>)})` validator, so the old `mcpServers:y.record(y.string(),` anchor is only a fallback, accepted only when its record value is a union with a `command` branch (its first match is now `pluginConfigs.mcpServers`).
 7. **hooks/hooks.json** — `{hooks:HC()}` where `HC` (the hook-event → matcher-array `partialRecord`) is located via the `y.partialRecord(` anchor. The per-hook discriminated union is declared as a block-body arrow factory the walker resolves by destructuring its helper function. The same `HC` shape also fills settings.json's embedded `hooks` key.
 
 The walker auto-detects the Zod alias (`E`/`I`/`y`/…) and the lazy-wrapper helper (`CH(()=>…)`/`xH(()=>…)`/…) per release — minifier rotations don't break extraction. A drift gate (>30% top-level field loss vs the previous extraction) fails CI; override with `FORCE_SCHEMA=1`.
 
-Verified against 2.1.131 (older symbol set) and 2.1.138 (current). When extraction does break on a new release, the walker falls back to `{}` (permissive) per missing primitive — never emits a stricter schema than Claude Code actually enforces.
+Verified against 2.1.131 (older symbol set) and 2.1.138 (current). When extraction does break on a new release, the walker falls back to `{}` (permissive) per missing primitive — never emits a stricter schema than Claude Code actually enforces. Object spreads are where a wrong referent makes a schema *stricter* (foreign required keys), so `...name()` first resolves a module-local `function name(){return{…}}` field bag, and a spread whose name is bound only in other modules (several of them) is skipped rather than guessed (2.1.333 merged a `task_assignment` object into every sse/http server that way).
 
 ### Schemastore.org as a secondary source (gitea#6)
 

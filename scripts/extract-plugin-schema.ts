@@ -2491,6 +2491,45 @@ function evalZodPrimitive(
 	}
 }
 
+const BARE_CALL_RE = /^([A-Za-z_$][\w$]*)\(\)$/;
+
+/**
+ * For a bare call `name()`, the object literal returned by a
+ * `function name(){return{…}}` declared in the expression's own module, or
+ * undefined. Only consulted when the module is known — a unit-test corpus
+ * without module ranges keeps the old behaviour.
+ */
+function localObjectFactory(
+	expr: string,
+	ctx: EvalContext,
+): string | undefined {
+	const m = expr.trim().match(BARE_CALL_RE);
+	if (!m || ctx.module === undefined || ctx.module < 0) return undefined;
+	const range = ctx.index.moduleRanges[ctx.module];
+	if (!range) return undefined;
+	const marker = `function ${m[1]}(){return{`;
+	const at = ctx.index.source.indexOf(marker, range.start);
+	if (at === -1 || at >= range.end) return undefined;
+	const braceAt = at + marker.length - 1;
+	const body = extractBalanced(ctx.index.source, braceAt, "{", "}");
+	if (!body || braceAt + body.length > range.end) return undefined;
+	return body;
+}
+
+/**
+ * True when `expr` is a bare `name()` whose name is bound in more than one
+ * module, none of them the expression's own — the case resolveDefSite settles
+ * by taking the first binding, i.e. by guessing.
+ */
+function isAmbiguousForeignCall(expr: string, ctx: EvalContext): boolean {
+	const m = expr.trim().match(BARE_CALL_RE);
+	if (!m || ctx.module === undefined || ctx.module < 0) return false;
+	if (ctx.bindings?.has(m[1]) || ctx.evaluated?.has(m[1])) return false;
+	const sites = ctx.index.defSites.get(m[1]);
+	if (!sites || sites.length < 2) return false;
+	return !sites.some((s) => s.module === ctx.module);
+}
+
 /** Parse a Zod object body `{key: zodExpr, ...spread, ...}` into JSON Schema. */
 function evalZodObject(
 	objLiteral: string,
@@ -2510,6 +2549,30 @@ function evalZodObject(
 		const spreadMatch = e.match(/^\.\.\.(.+?)(?:\.shape)?$/);
 		if (e.startsWith("...") && spreadMatch) {
 			const subExpr = spreadMatch[1];
+			// `...name()` where `name` is a plain `function name(){return{…}}`
+			// in this module: a bag of Zod fields, not a schema. 2.1.333's sse
+			// and http transports end in `...nr()` with
+			// `function nr(){return{orgMaxPermission:…}}`. Function
+			// declarations are not in the definition index, so resolution fell
+			// through to another module's `nr` — a `task_assignment` object —
+			// and merged its five required fields into every URL server.
+			const local = localObjectFactory(subExpr, ctx);
+			if (local !== undefined) {
+				const bag = evalZodObject(local, ctx, false);
+				for (const [k, v] of Object.entries(
+					(bag.properties as Record<string, JSONSchema>) ?? {},
+				)) {
+					props[k] = v;
+				}
+				for (const r of (bag.required as string[]) ?? []) required.push(r);
+				continue;
+			}
+			// A spread is the one place a wrong referent makes the schema
+			// STRICTER (foreign required keys), not merely looser. When the
+			// name is bound in several modules and none of them is this one,
+			// resolveDefSite can only guess — so merge nothing rather than
+			// guess.
+			if (isAmbiguousForeignCall(subExpr, ctx)) continue;
 			const sub = evalZod(subExpr, ctx);
 			const subProps = (sub.properties as Record<string, JSONSchema>) ?? {};
 			for (const [k, v] of Object.entries(subProps)) {
@@ -3208,68 +3271,34 @@ export function buildCommandFrontmatterSchema(
 }
 
 /**
- * Build the `.mcp.json` / `mcp.json` schema. Claude Code's config validator is
- *   `lcA = SH(()=>y.object({mcpServers:y.record(y.string(), aa())}))`
- * where `aa` is the discriminated server-config union
- *   `aa = SH(()=>y.union([K4$(),vU8(),kU8(),NU8(),Sx$(),EU8(),yU8(),SU8()]))`
- * — stdio / sse / sse-ide / ws-ide / http+streamable-http / ws / sdk /
- * claudeai-proxy. (`extract-contracts.ts`'s `extractMcpServerFields` locates
- * the per-transport object via the `type:<alias>.literal("stdio")` anchor; we
- * locate the whole config object instead.)
+ * Build the `.mcp.json` / `mcp.json` schema: `{mcpServers: record(string,
+ * <server union>)}`, where the union is stdio / sse / sse-ide / ws-ide /
+ * http+streamable-http / ws / sdk / claudeai-proxy.
  *
- * We anchor on the literal source of the `mcpServers` record declaration —
- * `mcpServers:<alias>.record(<alias>.string(),` — walk back to the enclosing
- * `<alias>.object(`, and evaluate the whole expression. The server union has
- * no `.strict()`, so unknown server fields stay the advisory
+ * Primary route — anchor on the server union itself. Through 2.1.333 Claude
+ * Code declared a dedicated validator
+ *   `gy = f(()=>y.object({mcpServers:y.record(y.string(), zEe())}))`.
+ * 2.1.334 dropped it: the file is now parsed as
+ * `{mcpServers: record(string, unknown)}` and each entry is run through the
+ * union separately. So we locate the union directly: its stdio member is the
+ * only object carrying `command:…min(1,"Command cannot be empty")` (the SDK
+ * has a second stdio object without that message), and the union is the one
+ * `<lazy>(()=><alias>.union([<stdio>(),…` binding. Each must be unique or the
+ * route declines.
+ *
+ * Fallback — the pre-2.1.334 `mcpServers:<alias>.record(<alias>.string(),`
+ * anchor, walked back to its enclosing object. On 2.1.334+ the first match is
+ * `pluginConfigs.mcpServers` (user-config values, not servers), so the result
+ * is accepted only if its record value is a union with a `command`-bearing
+ * branch. Anything else returns null and the drift gate reports it.
+ *
+ * The union has no `.strict()`, so unknown server fields stay the advisory
  * `mcp-json/no-unknown-server-fields` rule's job; we defensively strip any
  * `additionalProperties:false` the walker might emit.
  */
 export function buildMcpJsonSchema(index: DefinitionIndex): JSONSchema | null {
-	const { source, zodAlias } = index;
-	const anchor = `mcpServers:${zodAlias}.record(${zodAlias}.string(),`;
-	const anchorIdx = source.indexOf(anchor);
-	if (anchorIdx === -1) return null;
-
-	// Walk back to the nearest `<alias>.object(` whose balanced body encloses
-	// the anchor.
-	const objMarker = `${zodAlias}.object(`;
-	let objIdx = -1;
-	let searchFrom = anchorIdx;
-	for (;;) {
-		const cand = source.lastIndexOf(objMarker, searchFrom);
-		if (cand === -1) return null;
-		const block = extractBalanced(
-			source,
-			cand + `${zodAlias}.object`.length,
-			"(",
-			")",
-		);
-		if (
-			block &&
-			cand + `${zodAlias}.object`.length + block.length > anchorIdx
-		) {
-			objIdx = cand;
-			break;
-		}
-		searchFrom = cand - 1;
-		if (searchFrom < 0) return null;
-	}
-
-	const parenBlock = extractBalanced(
-		source,
-		objIdx + `${zodAlias}.object`.length,
-		"(",
-		")",
-	);
-	if (!parenBlock) return null;
-	const expr = source.slice(objIdx, objIdx + `${zodAlias}.object`.length) +
-		parenBlock;
-	const schema = evalZod(expr, {
-		index,
-		resolving: new Set(),
-		module: moduleOfOffset(index.moduleRanges, objIdx),
-	});
-	if (schema.type !== "object") return null;
+	const schema = mcpFromServerUnion(index) ?? mcpFromRecordAnchor(index);
+	if (!schema) return null;
 	if (schema.additionalProperties === false) {
 		delete (schema as Record<string, unknown>).additionalProperties;
 	}
@@ -3281,6 +3310,96 @@ export function buildMcpJsonSchema(index: DefinitionIndex): JSONSchema | null {
 		description:
 			"Claude Code .mcp.json / mcp.json. The single `mcpServers` key maps server names to per-server transport configs (stdio / sse / http / streamable-http / …). Validates the structure of known fields; unknown server fields are not schema errors — the advisory mcp-json/no-unknown-server-fields rule reports those.",
 	};
+}
+
+/** True when `schema` is `{mcpServers: record(<union with a stdio branch>)}`. */
+function looksLikeMcpConfig(schema: JSONSchema): boolean {
+	if (schema.type !== "object") return false;
+	const servers = (schema.properties as Record<string, JSONSchema> | undefined)
+		?.mcpServers;
+	const value = servers?.additionalProperties as JSONSchema | undefined;
+	const branches = (value?.anyOf ?? value?.oneOf) as JSONSchema[] | undefined;
+	if (!Array.isArray(branches) || branches.length < 2) return false;
+	return branches.some(
+		(b) =>
+			(b.properties as Record<string, JSONSchema> | undefined)?.command !==
+			undefined,
+	);
+}
+
+function mcpFromServerUnion(index: DefinitionIndex): JSONSchema | null {
+	const { source, zodAlias: z, lazyWrapper: lazy } = index;
+	const ez = escapeRegExp(z);
+	const el = escapeRegExp(lazy);
+	const stdioRe = new RegExp(
+		`(?<![\\w$])([A-Za-z_$][\\w$]*)=${el}\\(\\(\\)=>${ez}\\.object\\(\\{type:${ez}\\.literal\\("stdio"\\)\\.optional\\(\\),command:${ez}\\.string\\(\\)\\.min\\(1,"Command cannot be empty"\\)`,
+		"g",
+	);
+	const stdio = [...source.matchAll(stdioRe)];
+	if (stdio.length !== 1) return null;
+	const stdioName = stdio[0][1];
+	const stdioModule = moduleOfOffset(index.moduleRanges, stdio[0].index ?? 0);
+
+	const unionRe = new RegExp(
+		`(?<![\\w$])([A-Za-z_$][\\w$]*)=${el}\\(\\(\\)=>${ez}\\.union\\(\\[${escapeRegExp(stdioName)}\\(\\),`,
+		"g",
+	);
+	const unions = [...source.matchAll(unionRe)].filter(
+		(m) =>
+			stdioModule < 0 ||
+			moduleOfOffset(index.moduleRanges, m.index ?? 0) === stdioModule,
+	);
+	if (unions.length !== 1) return null;
+	const unionName = unions[0][1];
+	const schema = evalZod(
+		`${z}.object({mcpServers:${z}.record(${z}.string(),${unionName}())})`,
+		{
+			index,
+			resolving: new Set(),
+			module: moduleOfOffset(index.moduleRanges, unions[0].index ?? 0),
+		},
+	);
+	return looksLikeMcpConfig(schema) ? schema : null;
+}
+
+function mcpFromRecordAnchor(index: DefinitionIndex): JSONSchema | null {
+	const { source, zodAlias } = index;
+	const anchor = `mcpServers:${zodAlias}.record(${zodAlias}.string(),`;
+	const objMarker = `${zodAlias}.object(`;
+	for (
+		let anchorIdx = source.indexOf(anchor);
+		anchorIdx !== -1;
+		anchorIdx = source.indexOf(anchor, anchorIdx + 1)
+	) {
+		// Walk back to the nearest `<alias>.object(` whose balanced body
+		// encloses the anchor.
+		let objIdx = -1;
+		let parenBlock: string | null = null;
+		for (let searchFrom = anchorIdx; searchFrom >= 0; ) {
+			const cand = source.lastIndexOf(objMarker, searchFrom);
+			if (cand === -1) break;
+			const block = extractBalanced(
+				source,
+				cand + `${zodAlias}.object`.length,
+				"(",
+				")",
+			);
+			if (block && cand + `${zodAlias}.object`.length + block.length > anchorIdx) {
+				objIdx = cand;
+				parenBlock = block;
+				break;
+			}
+			searchFrom = cand - 1;
+		}
+		if (objIdx === -1 || !parenBlock) continue;
+		const schema = evalZod(`${zodAlias}.object${parenBlock}`, {
+			index,
+			resolving: new Set(),
+			module: moduleOfOffset(index.moduleRanges, objIdx),
+		});
+		if (looksLikeMcpConfig(schema)) return schema;
+	}
+	return null;
 }
 
 /**
