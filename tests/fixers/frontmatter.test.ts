@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { parse as parseYaml } from "yaml";
 import { frontmatterFixer } from "../../src/fixers/frontmatter.js";
 
 const CONFIG = { rules: {} };
@@ -59,5 +60,33 @@ describe("frontmatter fixer", () => {
     const result = await fix(input);
     // Should not produce nested quotes
     expect(result).not.toContain('""');
+  });
+
+  // oleks/claudecode-linter#59: a flow collection is a list/object, not a
+  // string with a stray bracket. Quoting it changed what Claude Code sees.
+  describe("flow collections (#59)", () => {
+    function frontmatterOf(out: string): Record<string, unknown> {
+      const fm = out.split("---\n")[1];
+      return parseYaml(fm) as Record<string, unknown>;
+    }
+
+    it("keeps a flow sequence a list", async () => {
+      const input = "---\nname: reviewer\nskills: [deploy, rollback]\ntools: [Read, Grep]\n---\n\nBody\n";
+      const fm = frontmatterOf(await fix(input));
+      expect(fm.skills).toEqual(["deploy", "rollback"]);
+      expect(fm.tools).toEqual(["Read", "Grep"]);
+    });
+
+    it("keeps a flow mapping an object", async () => {
+      const input = "---\nname: x\nmetadata: {owner: ops, tier: 1}\n---\n\nBody\n";
+      const fm = frontmatterOf(await fix(input));
+      expect(fm.metadata).toEqual({ owner: "ops", tier: 1 });
+    });
+
+    it("still quotes a bracket that is not valid flow YAML", async () => {
+      const input = "---\nname: x\ndescription: [WIP] deploys things\n---\n\nBody\n";
+      const fm = frontmatterOf(await fix(input));
+      expect(fm.description).toBe("[WIP] deploys things");
+    });
   });
 });
