@@ -1,6 +1,6 @@
 {
-	"extractedFromClaudeCodeVersion": "2.1.332",
-	"extractedAt": "2026-11-26T19:49:21.793Z",
+	"extractedFromClaudeCodeVersion": "2.1.337",
+	"extractedAt": "2026-12-08T01:41:26.518Z",
 	"schema": {
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"title": "Claude Code hooks.json",

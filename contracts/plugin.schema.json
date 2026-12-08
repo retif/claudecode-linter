@@ -1,6 +1,6 @@
 {
-	"extractedFromClaudeCodeVersion": "2.1.332",
-	"extractedAt": "2026-11-26T19:49:21.701Z",
+	"extractedFromClaudeCodeVersion": "2.1.337",
+	"extractedAt": "2026-12-08T01:41:25.769Z",
 	"schema": {
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"title": "Claude Code plugin.json",
@@ -1125,6 +1125,9 @@
 															"always_ask",
 															"always_deny"
 														]
+													},
+													"app_only": {
+														"type": "boolean"
 													}
 												},
 												"required": [
@@ -1156,6 +1159,12 @@
 													"blocked"
 												]
 											}
+										},
+										"orgMaxPermission": {
+											"type": [
+												"string",
+												"null"
+											]
 										}
 									},
 									"required": [
@@ -1292,6 +1301,9 @@
 															"always_ask",
 															"always_deny"
 														]
+													},
+													"app_only": {
+														"type": "boolean"
 													}
 												},
 												"required": [
@@ -1323,6 +1335,12 @@
 													"blocked"
 												]
 											}
+										},
+										"orgMaxPermission": {
+											"type": [
+												"string",
+												"null"
+											]
 										}
 									},
 									"required": [
@@ -1398,6 +1416,9 @@
 															"always_ask",
 															"always_deny"
 														]
+													},
+													"app_only": {
+														"type": "boolean"
 													}
 												},
 												"required": [
@@ -1521,6 +1542,9 @@
 											"type": "string"
 										},
 										"displayName": {
+											"type": "string"
+										},
+										"connectorId": {
 											"type": "string"
 										},
 										"urlReportable": {
@@ -1716,6 +1740,9 @@
 																		"always_ask",
 																		"always_deny"
 																	]
+																},
+																"app_only": {
+																	"type": "boolean"
 																}
 															},
 															"required": [
@@ -1747,6 +1774,12 @@
 																"blocked"
 															]
 														}
+													},
+													"orgMaxPermission": {
+														"type": [
+															"string",
+															"null"
+														]
 													}
 												},
 												"required": [
@@ -1883,6 +1916,9 @@
 																		"always_ask",
 																		"always_deny"
 																	]
+																},
+																"app_only": {
+																	"type": "boolean"
 																}
 															},
 															"required": [
@@ -1914,6 +1950,12 @@
 																"blocked"
 															]
 														}
+													},
+													"orgMaxPermission": {
+														"type": [
+															"string",
+															"null"
+														]
 													}
 												},
 												"required": [
@@ -1989,6 +2031,9 @@
 																		"always_ask",
 																		"always_deny"
 																	]
+																},
+																"app_only": {
+																	"type": "boolean"
 																}
 															},
 															"required": [
@@ -2112,6 +2157,9 @@
 														"type": "string"
 													},
 													"displayName": {
+														"type": "string"
+													},
+													"connectorId": {
 														"type": "string"
 													},
 													"urlReportable": {
@@ -2242,7 +2290,7 @@
 								},
 								"startupTimeout": {
 									"type": "number",
-									"description": "Maximum time to wait for server startup (milliseconds)"
+									"description": "Maximum time to wait for server startup (milliseconds), after which the server is stopped. If unset, a call waits as long as requestTimeout allows and the server goes on starting."
 								},
 								"shutdownTimeout": {
 									"type": "number",
@@ -2255,7 +2303,7 @@
 								},
 								"restartOnCrash": {
 									"type": "boolean",
-									"description": "Whether to restart the server if it crashes"
+									"description": "Whether to restart the server after a crash or a startup timeout"
 								},
 								"maxRestarts": {
 									"type": "number",
@@ -2335,7 +2383,7 @@
 											},
 											"startupTimeout": {
 												"type": "number",
-												"description": "Maximum time to wait for server startup (milliseconds)"
+												"description": "Maximum time to wait for server startup (milliseconds), after which the server is stopped. If unset, a call waits as long as requestTimeout allows and the server goes on starting."
 											},
 											"shutdownTimeout": {
 												"type": "number",
@@ -2348,7 +2396,7 @@
 											},
 											"restartOnCrash": {
 												"type": "boolean",
-												"description": "Whether to restart the server if it crashes"
+												"description": "Whether to restart the server after a crash or a startup timeout"
 											},
 											"maxRestarts": {
 												"type": "number",

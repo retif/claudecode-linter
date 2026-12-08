@@ -1,6 +1,6 @@
 {
 	"name": "claudecode-linter",
-	"version": "2.1.332",
+	"version": "2.1.337",
 	"description": "Lint Claude Code plugins and config (plugin.json, skills, agents, hooks, MCP, settings, CLAUDE.md) against the schemas Claude Code itself enforces, and catch broken references it ignores silently.",
 	"type": "module",
 	"bin": {

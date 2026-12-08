@@ -1,6 +1,6 @@
 {
-	"extractedFromClaudeCodeVersion": "2.1.332",
-	"extractedAt": "2026-11-26T19:49:21.777Z",
+	"extractedFromClaudeCodeVersion": "2.1.337",
+	"extractedAt": "2026-12-08T01:41:26.499Z",
 	"schema": {
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"title": "Claude Code .mcp.json",
@@ -111,6 +111,9 @@
 													"always_ask",
 													"always_deny"
 												]
+											},
+											"app_only": {
+												"type": "boolean"
 											}
 										},
 										"required": [
@@ -142,6 +145,12 @@
 											"blocked"
 										]
 									}
+								},
+								"orgMaxPermission": {
+									"type": [
+										"string",
+										"null"
+									]
 								}
 							},
 							"required": [
@@ -278,6 +287,9 @@
 													"always_ask",
 													"always_deny"
 												]
+											},
+											"app_only": {
+												"type": "boolean"
 											}
 										},
 										"required": [
@@ -309,6 +321,12 @@
 											"blocked"
 										]
 									}
+								},
+								"orgMaxPermission": {
+									"type": [
+										"string",
+										"null"
+									]
 								}
 							},
 							"required": [
@@ -384,6 +402,9 @@
 													"always_ask",
 													"always_deny"
 												]
+											},
+											"app_only": {
+												"type": "boolean"
 											}
 										},
 										"required": [
@@ -507,6 +528,9 @@
 									"type": "string"
 								},
 								"displayName": {
+									"type": "string"
+								},
+								"connectorId": {
 									"type": "string"
 								},
 								"urlReportable": {

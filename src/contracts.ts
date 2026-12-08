@@ -1,5 +1,5 @@
 // Auto-generated from contracts/claude-code-contracts.json
-// Claude Code v2.1.332 — extracted 2026-11-26T19:49:13.207Z
+// Claude Code v2.1.337 — extracted 2026-12-08T01:41:16.643Z
 // Do not edit manually. Run: npm run generate-contracts
 
 export const TOOLS = new Set<string>([
@@ -78,6 +78,7 @@ export const HOOK_EVENTS = new Set<string>([
 	"ElicitationResult",
 	"FileChanged",
 	"InstructionsLoaded",
+	"Interrupt",
 	"MessageDisplay",
 	"Notification",
 	"PermissionDenied",
@@ -245,6 +246,7 @@ export const SKILL_FRONTMATTER = new Set<string>([
 	"devDependencies",
 	"disable-model-invocation",
 	"engines",
+	"exports",
 	"files",
 	"funding",
 	"homepage",
@@ -256,6 +258,7 @@ export const SKILL_FRONTMATTER = new Set<string>([
 	"optionalDependencies",
 	"repository",
 	"scripts",
+	"standard-version",
 	"type",
 	"types",
 	"user-invocable",

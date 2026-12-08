@@ -1,5 +1,5 @@
 {
-	"fetchedAt": "2026-11-26T19:49:22.732Z",
+	"fetchedAt": "2026-12-08T01:41:27.523Z",
 	"sources": {
 		"plugin-manifest.schema.json": {
 			"url": "https://www.schemastore.org/claude-code-plugin-manifest.json",
@@ -19,7 +19,7 @@
 		"settings.schema.json": {
 			"url": "https://www.schemastore.org/claude-code-settings.json",
 			"artifact": "settings-json",
-			"sha256": "83de85ca6a86d42e9affcdf2751821ba3ebcebb0c3256a9ee1c1c4ed76717ca5"
+			"sha256": "e3a2d2b4ab944e94b627807dab3f2cf1676b6c83db929ba8269354125dfd22da"
 		}
 	}
 }

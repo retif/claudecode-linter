@@ -1,6 +1,6 @@
 {
-	"extractedFromClaudeCodeVersion": "2.1.332",
-	"extractedAt": "2026-11-26T19:49:21.761Z",
+	"extractedFromClaudeCodeVersion": "2.1.337",
+	"extractedAt": "2026-12-08T01:41:25.905Z",
 	"schema": {
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"title": "Claude Code settings.json",
@@ -369,36 +369,10 @@
 					},
 					"overrides": {
 						"type": "object",
-						"additionalProperties": {
-							"type": "object",
-							"properties": {
-								"input": {
-									"type": "number",
-									"minimum": 0
-								},
-								"output": {
-									"type": "number",
-									"minimum": 0
-								},
-								"cacheRead": {
-									"type": "number",
-									"minimum": 0
-								},
-								"cacheWrite": {
-									"type": "number",
-									"minimum": 0
-								}
-							},
-							"required": [
-								"input",
-								"output",
-								"cacheRead",
-								"cacheWrite"
-							]
-						}
+						"additionalProperties": {}
 					}
 				},
-				"description": "Price usage at your organization's contracted rates instead of list price. \"+\"Affects every spend figure Claude Code reports \\u2014 /cost, the status line, the SDK total_cost_usd, \"+\"--max-budget-usd, and the OpenTelemetry cost metric and events \\u2014 which remain USD estimates, not an invoice \"+'(the per-Mtok price labels in /model stay at list). \"overrides\" maps a model ID to its USD-per-million-token rates (input, output, cacheRead, '+\"cacheWrite \\u2014 all four required, each 0 to 10000; cacheWrite prices both 5-minute and 1-hour cache writes). \"+\"A matching row is charged exactly as written; fast-mode and US-data-residency surcharges are not added on top. \"+'A key Claude Code itself uses for a built-in model \\u2014 its ID such as \"claude-sonnet-4-6\", or its '+\"first-party, Bedrock (any or no region prefix), Vertex or Foundry ID \\u2014 covers every dated and provider form \"+\"of that model; any other key \\u2014 a gateway model alias, or a spelling Claude Code does not itself use \\u2014 \"+'matches that model ID only (case-insensitive), and such an exact match wins over a built-in row. On Bedrock an application inference profile is matched by its backing model. An invalid row or multiplier is reported and skipped; the rest still apply. \"multiplier\" in (0, 10] scales every computed cost, overridden or not (0.85 = 85% of the price, 1.2 = 120%). Only honored from managed settings (server-managed, MDM / OS policy, or managed-settings.json), '+\"or \\u2014 when none of those sets it \\u2014 when supplied by a host application that manages the model \"+\"provider; ignored in user, project, local and --settings sources."
+				"description": "Price usage at your organization's contracted rates instead of list price. \"+\"Affects every spend figure Claude Code reports \\u2014 /cost, the status line, the SDK total_cost_usd, \"+\"--max-budget-usd, and the OpenTelemetry cost metric and events \\u2014 which remain USD estimates, not an invoice \"+'(the per-Mtok price labels in /model stay at list). \"overrides\" maps a model ID to its USD-per-million-token rates, each 0 to 10000. A row needs input, output, cacheRead, and cacheWrite5m and cacheWrite1h; the legacy cacheWrite is the price for whichever of those two is not set. Older versions skip a row without cacheWrite. longPrompt, with abovePromptTokens and all five rates, is for models with a different price for long prompts, such as Haiku 5.5. A matching row is charged exactly as written; fast-mode and US-data-residency surcharges are not added on top. '+'A key Claude Code itself uses for a built-in model \\u2014 its ID such as \"claude-sonnet-4-6\", or its '+\"first-party, Bedrock (any or no region prefix), Vertex or Foundry ID \\u2014 covers every dated and provider form \"+\"of that model; any other key \\u2014 a gateway model alias, or a spelling Claude Code does not itself use \\u2014 \"+'matches that model ID only (case-insensitive), and such an exact match wins over a built-in row. On Bedrock an application inference profile is matched by its backing model. An invalid row or multiplier is reported and skipped; the rest still apply. \"multiplier\" in (0, 10] scales every computed cost, overridden or not (0.85 = 85% of the price, 1.2 = 120%). Only honored from managed settings (server-managed, MDM / OS policy, or managed-settings.json), '+\"or \\u2014 when none of those sets it \\u2014 when supplied by a host application that manages the model \"+\"provider; ignored in user, project, local and --settings sources."
 			},
 			"modelCatalogUrl": {
 				"type": "string",
@@ -478,7 +452,7 @@
 						}
 					}
 				},
-				"description": "Enterprise allowlist of the MCP servers users may use. Governs servers users add (user, project and local config, --mcp-config, agent frontmatter, plugins, claude.ai connectors); servers the organization itself delivers (managedMcpServers, and managed-mcp.json entries with no ${VAR} in their command, args, url or header values) are allowed without being listed; a managed-mcp.json entry with ${VAR} in any of those must match this list. An entry found only in a project's .claude/settings.json or .claude/settings.local.json can admit a server the organization provides (managed-mcp.json, managedMcpServers, or a plugin that managed settings list in enabledPlugins) but can't keep one out. If undefined, all servers are allowed. If empty array, users can use no servers of their own. Denylist takes precedence - if a server is on both lists, it is denied."
+				"description": "Enterprise allowlist of the MCP servers users may use. Governs servers users add (user, project and local config, --mcp-config, agent frontmatter, plugins, claude.ai connectors); servers the organization itself delivers (managedMcpServers, and managed-mcp.json entries with no ${VAR} in their command, args, url or header values) are allowed without being listed; a managed-mcp.json entry with ${VAR} in any of those must match this list. An entry found only in a project's .claude/settings.json or .claude/settings.local.json can admit a server the organization provides (managed-mcp.json, managedMcpServers, or a plugin that managed settings list in enabledPlugins) but can't keep one out. If undefined, all servers are allowed. If empty array, users can use no servers of their own. Denylist takes precedence - if a server is on both lists, it is denied. In the Claude desktop app (v5.1231.0 or later), a list in managed settings also governs local MCP servers added in the app (Settings > Developer, and desktop extensions). desktopMcpServersListScope (v6.28899.2 or later) sets where."
 			},
 			"deniedMcpServers": {
 				"type": "array",
@@ -504,7 +478,7 @@
 						}
 					}
 				},
-				"description": "Enterprise denylist of MCP servers that are explicitly blocked. If a server is on the denylist, it will be blocked across all scopes including enterprise. An entry found only in a project's .claude/settings.json or .claude/settings.local.json does not apply to a server the organization provides (managed-mcp.json, managedMcpServers, or a plugin that managed settings list in enabledPlugins). Denylist takes precedence over allowlist - if a server is on both lists, it is denied."
+				"description": "`Enterprise denylist of MCP servers that are explicitly blocked. If a server is on the denylist, it will be blocked across all scopes including enterprise. An entry found only in a project's .claude/settings.json or .claude/settings.local.json does not apply to a server the organization provides (managed-mcp.json, managedMcpServers, or a plugin that managed settings list in enabledPlugins). Denylist takes precedence over allowlist - if a server is on both lists, it is denied. In the Claude desktop app (v5.1231.0 or later), a list in managed settings also blocks local MCP servers added in the app in local Code tab sessions and the Artifact pane. With desktopMcpServersListScope set to \"all\" (v6.28899.2 or later), it also blocks the servers in the app's config file (Settings > Developer > Edit config) in every tab and, from v7.37095.0, when the app sends them to an SSH host.`"
 			},
 			"hooks": {
 				"type": "object",
@@ -940,7 +914,11 @@
 			},
 			"allowManagedMcpServersOnly": {
 				"type": "boolean",
-				"description": "When true (and set in managed settings), allowedMcpServers is only read from managed settings. deniedMcpServers still merges from all sources, so users can deny servers for themselves, in user settings for a server the organization provides. Users can still add their own MCP servers, but only the admin-defined allowlist applies."
+				"description": "When true (and set in managed settings), allowedMcpServers is only read from managed settings. deniedMcpServers still merges from all sources, so users can deny servers for themselves, in user settings for a server the organization provides. Users can still add their own MCP servers, but only the admin-defined allowlist applies. In the Claude desktop app (v5.1231.0 or later), this key also covers local MCP servers added in the app, wherever the managed allowlist applies to them (see desktopMcpServersListScope). Without it, a person's own user settings can add to the managed allowlist. With it, only the managed allowlist applies."
+			},
+			"disableLocalMcpServers": {
+				"type": "boolean",
+				"description": "@internal When true in an administrator's managed settings (not HKCU or --managed-settings), a stdio MCP server, other than a managed-mcp.json entry with no variable in its command or arguments, loads only if the allowedMcpServers of the highest administrator source that sets one admits it."
 			},
 			"desktopMcpServersListScope": {
 				"type": "string",
@@ -955,7 +933,7 @@
 				"description": "When true (and set in device managed settings: MDM, the managed-settings.json file, or a policy helper those configure), the built-in Claude in Chrome MCP server can run alongside managed-mcp.json instead of being blocked by its exclusive-control lockdown. deniedMcpServers and the organization's Claude in Chrome setting still block it. Default off preserves the lockdown."
 			},
 			"strictPluginOnlyCustomization": {
-				"description": "'When set in managed settings, blocks non-plugin customization sources for the listed surfaces. Array form locks specific surfaces (e.g. [\"skills\", \"hooks\"]); `true` locks all four; `false` is an explicit no-op. Blocked: ~/.claude/{surface}/, .claude/{surface}/ (project), settings.json hooks, .mcp.json. NOT blocked: managed (policySettings) sources, plugin-provided customizations. '+\"Composes with strictKnownMarketplaces for end-to-end admin control \\u2014 plugins gated by \"+\"marketplace allowlist, everything else blocked here.\""
+				"description": "When set in managed settings, blocks non-plugin customization sources for the listed surfaces. Array form locks specific surfaces (e.g. [\"skills\", \"hooks\"]); `true` locks all four; `false` is an explicit no-op. Blocked: ~/.claude/{surface}/, .claude/{surface}/ (project), settings.json hooks, .mcp.json. NOT blocked: managed (policySettings) sources, plugin-provided customizations. '+\"Composes with strictKnownMarketplaces for end-to-end admin control \\u2014 plugins gated by \"+'marketplace allowlist, everything else blocked here. When it locks \"mcp\" (true, or an array that includes \"mcp\"), the Claude desktop app (v5.1231.0 or later) also keeps local MCP servers added in the app (Settings > Developer, and desktop extensions) out of local Code tab sessions and the Artifact pane. Connectors are not affected."
 			},
 			"statusLine": {
 				"type": "object",
@@ -3631,11 +3609,11 @@
 				"properties": {
 					"enabled": {
 						"type": "boolean",
-						"description": "\"Run Bash commands inside the sandbox. Default: false. \"+Ho"
+						"description": "\"Run Bash commands inside the sandbox. Default: false. \"+di"
 					},
 					"failIfUnavailable": {
 						"type": "boolean",
-						"description": "\"Exit with an error at startup if sandbox.enabled is true but the sandbox cannot start (missing dependencies or unsupported platform). When false (default), a warning is shown and commands run unsandboxed. Intended for managed-settings deployments that require sandboxing as a hard gate. A Claude Code on the web, scheduled-task or Cowork cloud session (Anthropic's cloud container, which has no command sandbox) starts anyway with a warning: the container isolates it, and the sandbox.filesystem and sandbox.network rules in settings are not enforced there. \"+Ho"
+						"description": "\"Exit with an error at startup if sandbox.enabled is true but the sandbox cannot start (missing dependencies or unsupported platform). When false (default), a warning is shown and commands run unsandboxed. Intended for managed-settings deployments that require sandboxing as a hard gate. A Claude Code on the web, scheduled-task or Cowork cloud session (Anthropic's cloud container, which has no command sandbox) starts anyway with a warning: the container isolates it, and the sandbox.filesystem and sandbox.network rules in settings are not enforced there. \"+di"
 					},
 					"autoAllowBashIfSandboxed": {
 						"type": "boolean",
@@ -3643,7 +3621,7 @@
 					},
 					"allowUnsandboxedCommands": {
 						"type": "boolean",
-						"description": "`Allow commands to run outside the sandbox via the dangerouslyDisableSandbox parameter. When false, the dangerouslyDisableSandbox parameter is completely ignored and all commands must run sandboxed. Default: true. A false in managed, --settings or user settings holds whatever ${ye} say (false there still applies).`"
+						"description": "`Allow commands to run outside the sandbox via the dangerouslyDisableSandbox parameter. When false, the dangerouslyDisableSandbox parameter is completely ignored and all commands must run sandboxed. Default: true. A false in managed, --settings or user settings holds whatever ${Ee} say (false there still applies).`"
 					},
 					"network": {
 						"type": "object",
@@ -3653,7 +3631,7 @@
 								"items": {
 									"type": "string"
 								},
-								"description": "Domains sandboxed commands may reach without a prompt (wildcards such as *.example.com supported). \"+\"Merged with WebFetch(domain:\\u2026) allow rules and across settings sources. \"+Je+\" With network.allowManagedDomainsOnly, only managed settings supply it."
+								"description": "Domains sandboxed commands may reach without a prompt (wildcards such as *.example.com supported). \"+\"Merged with WebFetch(domain:\\u2026) allow rules and across settings sources. \"+gt+\" With network.allowManagedDomainsOnly, only managed settings supply it."
 							},
 							"deniedDomains": {
 								"type": "array",
@@ -3664,7 +3642,7 @@
 							},
 							"strictAllowlist": {
 								"type": "boolean",
-								"description": "When true, the sandbox runtime deterministically denies hosts not in allowedDomains instead of prompting. \"+\"Enforced for sandboxed commands only \\u2014 in-process tools such as WebFetch are not gated by this setting. \"+\"Only honored from user, managed/policy, or CLI (--settings) settings \\u2014 \"+`${ye} are ignored, and while it is on their allowedDomains `+\"and WebFetch(domain:\\u2026) allow rules are left out of the allowlist."
+								"description": "When true, the sandbox runtime deterministically denies hosts not in allowedDomains instead of prompting. \"+\"Enforced for sandboxed commands only \\u2014 in-process tools such as WebFetch are not gated by this setting. \"+\"Only honored from user, managed/policy, or CLI (--settings) settings \\u2014 \"+`${Ee} are ignored, and while it is on their allowedDomains `+\"and WebFetch(domain:\\u2026) allow rules are left out of the allowlist."
 							},
 							"allowManagedDomainsOnly": {
 								"type": "boolean",
@@ -3675,30 +3653,30 @@
 								"items": {
 									"type": "string"
 								},
-								"description": "\"macOS only: Unix socket paths to allow. Ignored on Linux (seccomp cannot filter by path). Merged across settings sources. \"+Je"
+								"description": "\"macOS only: Unix socket paths to allow. Ignored on Linux (seccomp cannot filter by path). Merged across settings sources. \"+gt"
 							},
 							"allowAllUnixSockets": {
 								"type": "boolean",
-								"description": "\"If true, allow all Unix sockets (disables blocking on both platforms). \"+_t"
+								"description": "\"If true, allow all Unix sockets (disables blocking on both platforms). \"+Xt"
 							},
 							"allowLocalBinding": {
 								"type": "boolean",
-								"description": "\"macOS only: If true, sandboxed commands can bind to localhost ports. \"+_t"
+								"description": "\"macOS only: If true, sandboxed commands can bind to localhost ports. \"+Xt"
 							},
 							"allowMachLookup": {
 								"type": "array",
 								"items": {
 									"type": "string"
 								},
-								"description": "'macOS only: Additional XPC/Mach service names to allow looking up. Supports trailing-wildcard prefix matching (e.g., \"com.apple.CoreSimulator.*\"). Needed for tools that communicate via XPC such as the iOS Simulator or Playwright. Each entry lets sandboxed commands reach services outside the sandbox, and the sandbox does not confine what those services do for them. Merged across settings sources. '+Je"
+								"description": "'macOS only: Additional XPC/Mach service names to allow looking up. Supports trailing-wildcard prefix matching (e.g., \"com.apple.CoreSimulator.*\"). Needed for tools that communicate via XPC such as the iOS Simulator or Playwright. Each entry lets sandboxed commands reach services outside the sandbox, and the sandbox does not confine what those services do for them. Merged across settings sources. '+gt"
 							},
 							"httpProxyPort": {
 								"type": "number",
-								"description": "\"Local TCP port of your own HTTP proxy for sandboxed traffic, used instead of the proxy Claude Code runs. \"+Uo"
+								"description": "\"Local TCP port of your own HTTP proxy for sandboxed traffic, used instead of the proxy Claude Code runs. \"+ci"
 							},
 							"socksProxyPort": {
 								"type": "number",
-								"description": "\"Local TCP port of your own SOCKS5 proxy for sandboxed traffic, used instead of the proxy Claude Code runs. \"+Uo"
+								"description": "\"Local TCP port of your own SOCKS5 proxy for sandboxed traffic, used instead of the proxy Claude Code runs. \"+ci"
 							},
 							"tlsTerminate": {
 								"type": "object",
@@ -3724,7 +3702,7 @@
 								"items": {
 									"type": "string"
 								},
-								"description": "\"Additional paths to allow writing within the sandbox. Merged with paths from Edit(...) allow permission rules. \"+Ya"
+								"description": "\"Additional paths to allow writing within the sandbox. Merged with paths from Edit(...) allow permission rules. \"+Uu"
 							},
 							"denyWrite": {
 								"type": "array",
@@ -3745,7 +3723,7 @@
 								"items": {
 									"type": "string"
 								},
-								"description": "\"Paths to re-allow reading within denyRead regions. Takes precedence over denyRead for matching paths. \"+Va"
+								"description": "\"Paths to re-allow reading within denyRead regions. Takes precedence over denyRead for matching paths. \"+Lu"
 							},
 							"allowManagedReadPathsOnly": {
 								"type": "boolean",
@@ -3832,7 +3810,7 @@
 									"sandboxuser",
 									"mxc"
 								],
-								"description": "`Windows only: how sandboxed commands are confined. There is no default: until it is set, sandboxed commands are refused. \"sandboxuser\" runs them as the dedicated sandbox account that the sandbox set-up creates. \"mxc\" runs them in a Microsoft eXecution Container (BaseContainer) through the MXC SDK, with no install step; experimental. Managed settings decide over --settings, and --settings over user settings. On \"mxc\" only the PowerShell tool is enabled and Bash commands are refused (MXC cannot run Git Bash yet); network.allowLocalBinding does not apply, and sandboxed commands are refused while network.tlsTerminate is set, or while managed settings lock reads (filesystem.allowManagedReadPathsOnly) without picking \"mxc\" themselves. Read from user, managed/policy or --settings settings only; a value in ${ye} is ignored.`"
+								"description": "`Windows only: how sandboxed commands are confined. There is no default: until it is set, sandboxed commands are refused. \"sandboxuser\" runs them as the dedicated sandbox account that the sandbox set-up creates. \"mxc\" runs them in a Microsoft eXecution Container (BaseContainer) through the MXC SDK, with no install step; experimental. Managed settings decide over --settings, and --settings over user settings. On \"mxc\" only the PowerShell tool is enabled and Bash commands are refused (MXC cannot run Git Bash yet); network.allowLocalBinding does not apply, and sandboxed commands are refused while network.tlsTerminate is set, or while managed settings lock reads (filesystem.allowManagedReadPathsOnly) without picking \"mxc\" themselves. Read from user, managed/policy or --settings settings only; a value in ${Ee} is ignored.`"
 							}
 						},
 						"description": "@internal Settings of the sandbox on native Windows."
@@ -3845,19 +3823,19 @@
 								"type": "string"
 							}
 						},
-						"description": "'Sandbox violations to leave unreported: a map of command patterns (\"*\" for every command) to the filesystem paths whose violations are ignored. Merged across settings sources. '+Je"
+						"description": "'Sandbox violations to leave unreported: a map of command patterns (\"*\" for every command) to the filesystem paths whose violations are ignored. Merged across settings sources. '+gt"
 					},
 					"enableWeakerNestedSandbox": {
 						"type": "boolean",
-						"description": "\"Linux only: Run without the fresh /proc mount, for hosts such as unprivileged Docker containers that cannot create one. \"+\"**Reduces security** \\u2014 the host /proc stays readable by sandboxed commands. Default: false. \"+_t"
+						"description": "\"Linux only: Run without the fresh /proc mount, for hosts such as unprivileged Docker containers that cannot create one. \"+\"**Reduces security** \\u2014 the host /proc stays readable by sandboxed commands. Default: false. \"+Xt"
 					},
 					"allowNestedUserNamespaces": {
 						"type": "boolean",
-						"description": "\"Linux/WSL only: Let sandboxed commands create user namespaces of their own, which the sandbox refuses by default. Needed by tools that sandbox themselves that way, such as Chromium's and Electron's sandbox, a nested bubblewrap, and `unshare`. \"+\"**Removes code-execution isolation** \\u2014 in any folder a hostile command may write, it can then bypass filesystem.denyWrite, filesystem.denyRead, credentials.files entries and the paths the sandbox always write-protects (such as .claude/settings.json, git hooks and git config), \"+\"and so plant code that later runs outside the sandbox; while autoAllowBashIfSandboxed is on, the command that plants it needs no approval. Default: false. \"+\"Only honored from user, managed/policy, or CLI (--settings) settings \\u2014 \"+`true from ${ye} is ignored (false there still applies).`"
+						"description": "\"Linux/WSL only: Let sandboxed commands create user namespaces of their own, which the sandbox refuses by default. Needed by tools that sandbox themselves that way, such as Chromium's and Electron's sandbox, a nested bubblewrap, and `unshare`. \"+\"**Removes code-execution isolation** \\u2014 in any folder a hostile command may write, it can then bypass filesystem.denyWrite, filesystem.denyRead, credentials.files entries and the paths the sandbox always write-protects (such as .claude/settings.json, git hooks and git config), \"+\"and so plant code that later runs outside the sandbox; while autoAllowBashIfSandboxed is on, the command that plants it needs no approval. Default: false. \"+\"Only honored from user, managed/policy, or CLI (--settings) settings \\u2014 \"+`true from ${Ee} is ignored (false there still applies).`"
 					},
 					"enableWeakerNetworkIsolation": {
 						"type": "boolean",
-						"description": "\"macOS only: Allow access to com.apple.trustd.agent in the sandbox. Needed for Go-based CLI tools (gh, gcloud, terraform, etc.) to verify TLS certificates when using httpProxyPort with a MITM proxy and custom CA. \"+\"**Reduces security** \\u2014 opens a potential data exfiltration vector through the trustd service. Default: false. \"+_t"
+						"description": "\"macOS only: Allow access to com.apple.trustd.agent in the sandbox. Needed for Go-based CLI tools (gh, gcloud, terraform, etc.) to verify TLS certificates when using httpProxyPort with a MITM proxy and custom CA. \"+\"**Reduces security** \\u2014 opens a potential data exfiltration vector through the trustd service. Default: false. \"+Xt"
 					},
 					"allowAppleEvents": {
 						"type": "boolean",
@@ -3868,7 +3846,11 @@
 						"items": {
 							"type": "string"
 						},
-						"description": "\"Command patterns (Bash permission-rule syntax) for commands to run outside the sandbox. An entry takes a call out of the sandbox only when every command in the call matches an entry: in a Bash pipe or a chain such as `a && b`, each part needs its own match. Some calls stay sandboxed whatever the entries, such as one with a `cd`, a command substitution, or a redirect other than a file-descriptor duplication like `2>&1`, a heredoc included. A convenience, not a security boundary: excluded commands still go through the permission flow. Merged across settings sources. \"+Je"
+						"description": "\"Command patterns (Bash permission-rule syntax) for commands to run outside the sandbox. An entry takes a call out of the sandbox only when every command in the call matches an entry: in a Bash pipe or a chain such as `a && b`, each part needs its own match. Some calls stay sandboxed whatever the entries, such as one with a `cd`, a command substitution, or a redirect other than a file-descriptor duplication like `2>&1`, a heredoc included. A convenience, not a security boundary: excluded commands still go through the permission flow. Merged across settings sources. \"+gt"
+					},
+					"allowManagedExcludedCommandsOnly": {
+						"type": "boolean",
+						"description": "@internal When true (and set in managed settings), only excludedCommands entries from managed settings count. Entries in user, project, local and --settings sources are ignored, and /sandbox exclude is refused. It neither turns the sandbox on nor closes dangerouslyDisableSandbox: set enabled to true and allowUnsandboxedCommands to false beside it."
 					},
 					"ripgrep": {
 						"type": "object",
@@ -3978,7 +3960,7 @@
 					},
 					"checker": {
 						"type": "string",
-						"description": "`Which spell checker to run: ${O0t.map((l)=>`\"${l}\"`).join(\", \")}, or \"auto\" (default) for the first of those found on PATH`"
+						"description": "`Which spell checker to run: ${J8t.map((l)=>`\"${l}\"`).join(\", \")}, or \"auto\" (default) for the first of those found on PATH`"
 					},
 					"language": {
 						"type": "string",
@@ -3990,7 +3972,7 @@
 					}
 				},
 				"additionalProperties": true,
-				"description": "`Underline misspelled words in the prompt input as you type, using an installed ${O0t.slice(0,-1).join(\", \")} or ${O0t.at(-1)} (off unless \"enabled\" is true; does nothing if none is installed). Read from user, flag and managed settings only (the whole block from the highest-precedence of those applies); ignored in project .claude/settings.json and .claude/settings.local.json.`"
+				"description": "`Underline misspelled words in the prompt input as you type, using an installed ${J8t.slice(0,-1).join(\", \")} or ${J8t.at(-1)} (off unless \"enabled\" is true; does nothing if none is installed). Read from user, flag and managed settings only (the whole block from the highest-precedence of those applies); ignored in project .claude/settings.json and .claude/settings.local.json.`"
 			},
 			"terminalTitleFromRename": {
 				"type": "boolean",
@@ -4423,7 +4405,7 @@
 			},
 			"precomputeArmTokens": {
 				"type": "number",
-				"description": "@internal Read from the flag settings only, for a host that sends /compact below the automatic threshold: the main conversation starts its background compaction summary at this many tokens, when that is sooner than it would by itself, so that /compact finds it ready. A window set below the billing boundary compacts without a background summary, and this does not change that."
+				"description": "@internal Read from the flag settings only, for a host that sends /compact below the automatic threshold: the main conversation starts its background compaction summary at this many tokens, when that is sooner than it would by itself, so that /compact finds it ready. Once the prompt cache has expired, that summary can also compact the conversation, unless idleCompaction is false. A window set below the billing boundary compacts without a background summary, and this does not change that."
 			},
 			"autoCompactRaisedForLoad": {
 				"type": "boolean",
@@ -4461,7 +4443,7 @@
 			},
 			"idleCompaction": {
 				"type": "boolean",
-				"description": "Set to false to stop Claude Code from compacting a long conversation while the session is idle. Defaults to true."
+				"description": "Set to false to stop Claude Code from compacting a long conversation while the session is idle, or before your first message when you resume one whose prompt cache has expired. Defaults to true."
 			},
 			"switchModelsOnFlag": {
 				"type": "boolean",

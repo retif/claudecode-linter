@@ -1,6 +1,6 @@
 {
-	"extractedFromClaudeCodeVersion": "2.1.332",
-	"extractedAt": "2026-11-26T19:49:21.772Z",
+	"extractedFromClaudeCodeVersion": "2.1.337",
+	"extractedAt": "2026-12-08T01:41:25.914Z",
 	"schema": {
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"title": "Claude Code agent .md frontmatter",
@@ -194,7 +194,7 @@
 						"type": "null"
 					}
 				],
-				"description": "`Auto-compact window for this agent, in tokens, at least ${iF}. Overrides the window it would inherit.`"
+				"description": "`Auto-compact window for this agent, in tokens, at least ${_I}. Overrides the window it would inherit.`"
 			},
 			"skills": {
 				"anyOf": [
