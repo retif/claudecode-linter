@@ -2566,10 +2566,31 @@
 			"binaries": {
 				"description": "sha256-pinned files to fetch into bin/ at install time, keyed by basename (target triple encoded in the name)"
 			},
-			"experimental": {}
+			"experimental": {},
+			"bugs": {},
+			"capabilities": {},
+			"classification": {},
+			"docs": {},
+			"icon": {},
+			"screenshots": {},
+			"support": {}
 		},
 		"required": [
 			"name"
 		]
+	},
+	"engineChecked": {
+		"claudeCodeVersion": "2.1.358",
+		"checkedAt": "2026-12-27T23:43:05.956Z",
+		"added": [
+			"bugs",
+			"capabilities",
+			"classification",
+			"docs",
+			"icon",
+			"screenshots",
+			"support"
+		],
+		"removed": []
 	}
 }

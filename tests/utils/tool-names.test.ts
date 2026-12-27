@@ -26,8 +26,16 @@ describe("nearestKnownTool", () => {
 	});
 
 	it("returns null for a name that resembles nothing known", () => {
-		expect(nearestKnownTool("EndConversation")).toBeNull();
 		expect(nearestKnownTool("Frobnicate")).toBeNull();
+		expect(nearestKnownTool("ZzNoSuchTool")).toBeNull();
+	});
+
+	// EndConversation sat in the null case above while the registry was read
+	// from the bundle, which never named it. Since 2.1.339 the registry also
+	// takes the tools the release itself declares (`tools-external.d.ts`,
+	// oleks/claudecode-linter#61), and it is one of them.
+	it("recognises a tool only the release's own declarations name", () => {
+		expect(nearestKnownTool("EndConversation")).toBe("EndConversation");
 	});
 
 	// ListAgents used to sit in this null case, because the extractor had been
@@ -40,11 +48,13 @@ describe("nearestKnownTool", () => {
 	});
 
 	it("does not read a Tool-suffixed alias as a misspelling", () => {
-		// ListMcpResources is an alias Claude Code maps to ListMcpResourcesTool;
-		// four edits apart, so the relative cap must keep this silent.
-		expect(nearestKnownTool("ListMcpResourcesTool")).toBeNull();
-		expect(nearestKnownTool("ReadMcpResourceTool")).toBeNull();
-		expect(nearestKnownTool("ReadMcpResourceDirTool")).toBeNull();
+		// A `Tool` suffix is four edits from the bare name, so the absolute cap
+		// keeps it silent. (The real aliases this was written for —
+		// ListMcpResourcesTool and friends — are registry members now, declared
+		// by the release itself.)
+		expect(nearestKnownTool("ListAgentsTool")).toBeNull();
+		expect(nearestKnownTool("WebSearchTool")).toBeNull();
+		expect(nearestKnownTool("NotebookEditTool")).toBeNull();
 	});
 });
 
