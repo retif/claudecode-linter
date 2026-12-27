@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.1.358 (2026-12-27)
+
+Synced with Claude Code v2.1.358.
+
+This release ships no JavaScript source, so the contracts were carried forward from v2.1.337 and corrected by asking the v2.1.358 binary itself. Schemas other than plugin.json are those of v2.1.337.
+
+### Contract Summary
+
+| Category | Count | Values |
+|----------|------:|--------|
+| Tools | 129 | Agent, Artifact, ArtifactCheck, ArtifactComments, ArtifactData, AskUserQuestion, Bash, ClaudeDesign, CodeHost, Config, … (129 total) |
+| Hook Events | 35 | ConfigChange, CwdChanged, DirectoryAdded, Elicitation, ElicitationResult, FileChanged, InstructionsLoaded, Interrupt, MessageDisplay, Notification, … (35 total) |
+| Hook Types | 4 | agent, command, http, prompt |
+| Prompt Events | 21 | ConfigChange, Elicitation, ElicitationResult, InstructionsLoaded, Notification, PermissionRequest, PostToolUse, PostToolUseFailure, PreCompact, PreToolUse, … (21 total) |
+| Agent Colors | 15 | aqua, black, blue, cyan, green, magenta, olive, orange, pink, purple, … (15 total) |
+| Agent Models | 5 | fable, haiku, inherit, opus, sonnet |
+| Plugin JSON Fields | 16 | $schema, author, defaultEnabled, dependencies, description, displayName, engines, homepage, keywords, license, … (16 total) |
+| Agent Frontmatter | 18 | autoCompactWindow, background, criticalSystemReminder_EXPERIMENTAL, description, disallowedTools, effort, initialPrompt, maxTurns, mcpServers, memory, … (18 total) |
+| Command Frontmatter | 6 | allowedTools, argumentHint, content, description, model, source |
+| MCP Server Fields | 18 | alwaysLoad, args, bareElicitationCapability, command, cwd, discoveryCache, displayName, env, headers, headersHelper, … (18 total) |
+| Skill Frontmatter | 28 | allowed-tools, argument-hint, author, config, contributors, dependencies, description, devDependencies, disable-model-invocation, engines, … (28 total) |
+| Settings (User) | 185 | $schema, additionalMarketplaces, advisorModel, agent, agentPushNotifEnabled, allowAllClaudeAiMcps, allowClaudeInChromeWithManagedMcp, allowManagedHooksOnly, allowManagedMcpServersOnly, allowManagedPermissionRulesOnly, … (185 total) |
+| Settings (Project) | 3 | hooks, permissions, sandbox |
+| Permissions Fields | 11 | additionalDirectories, allow, ask, blockFileToolReadsOutsideWorkingDirectories, blockReadsOutsideWorkingDirectories, blockWritesOutsideWorkingDirectories, defaultMode, deny, denyInsteadOfPrompting, disableAutoMode, … (11 total) |
+| Sandbox Fields | 17 | allowAppleEvents, allowManagedExcludedCommandsOnly, allowNestedUserNamespaces, allowUnsandboxedCommands, autoAllowBashIfSandboxed, bwrapPath, credentials, enableWeakerNestedSandbox, enableWeakerNetworkIsolation, enabled, … (17 total) |
+| Sandbox Network Fields | 13 | allow, allowAllUnixSockets, allowLocalBinding, allowMachLookup, allowManagedDomainsOnly, allowUnixSockets, allowedDomains, deniedDomains, deny, httpProxyPort, … (13 total) |
+| Sandbox Filesystem Fields | 9 | allow, allowManagedReadPathsOnly, allowRead, allowWrite, ask, deny, denyRead, denyWrite, disabled |
+| Permission Modes | 6 | acceptEdits, auto, bypassPermissions, default, dontAsk, plan |
+| Plugin Subagent Blocked Tools | 2 | Glob, Grep |
+
 ## 2.1.337 (2026-12-08)
 
 Synced with Claude Code v2.1.337.

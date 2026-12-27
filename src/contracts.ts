@@ -1,5 +1,5 @@
 // Auto-generated from contracts/claude-code-contracts.json
-// Claude Code v2.1.358 — extracted 2026-12-27T23:42:51.276Z
+// Claude Code v2.1.358 — extracted 2026-12-27T23:54:11.743Z
 // Do not edit manually. Run: npm run generate-contracts
 
 export const TOOLS = new Set<string>([
