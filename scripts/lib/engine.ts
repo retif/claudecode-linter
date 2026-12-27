@@ -398,12 +398,21 @@ interface SettingsFinding {
 	message: string;
 }
 
+/**
+ * Colour sequences. NO_COLOR is set, so this is a second line of defence. Built
+ * from a char code so the source holds no control character.
+ */
+const ANSI_ESCAPE = new RegExp(
+	`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`,
+	"g",
+);
+
 /** Run `doctor` against one settings.json and return its invalid-path lines. */
 function doctorSettings(engine: Engine, settings: unknown): SettingsFinding[] {
 	const dir = engine.scratch("settings");
 	writeFiles(dir, { ".claude/settings.json": JSON.stringify(settings) });
 	const r = engine.run(["doctor"], dir);
-	const text = `${r.stdout}\n${r.stderr}`.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
+	const text = `${r.stdout}\n${r.stderr}`.replace(ANSI_ESCAPE, "");
 	const out: SettingsFinding[] = [];
 	for (const line of text.split("\n")) {
 		const m = /settings\.json › ([^\s:]+): (.*)$/.exec(line);
