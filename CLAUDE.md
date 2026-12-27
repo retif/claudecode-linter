@@ -52,6 +52,9 @@ scripts/
   extract-contracts.ts        AST-based extractor: contract sets (tools, events, fields…)
   extract-plugin-schema.ts    Zod → JSON Schema walker for plugin/lsp/monitors validators
   generate-contracts.ts       Codegen: reads JSON → writes src/contracts.ts
+  lib/bun-graph.ts            Bun module-graph reader + the "no JS source" proof
+  lib/engine.ts               Runs the Claude Code binary as a validator oracle
+  lib/engine-sync.ts          Engine mode: carried contracts corrected by the binary
   fetch-module-replacements.ts  Vendors the module-replacements manifests (deliberate refresh)
   check-deps.ts               Offline dependency gate over the vendored snapshot
 tests/
@@ -76,6 +79,59 @@ The walker auto-detects the Zod alias (`E`/`I`/`y`/…) and the lazy-wrapper hel
 
 Verified against 2.1.131 (older symbol set) and 2.1.138 (current). When extraction does break on a new release, the walker falls back to `{}` (permissive) per missing primitive — never emits a stricter schema than Claude Code actually enforces. Object spreads are where a wrong referent makes a schema *stricter* (foreign required keys), so `...name()` first resolves a module-local `function name(){return{…}}` field bag, and a spread whose name is bound only in other modules (several of them) is skipped rather than guessed (2.1.333 merged a `task_assignment` object into every sse/http server that way).
 
+### Engine mode — releases with no JS source (gitea#61)
+
+**From Claude Code 2.1.339 the binary contains no JavaScript.** The app is
+compiled ahead of time to machine code; the Bun module graph still lists the JS
+modules, with zero-length contents and bytecode. There is nothing for the AST
+extractors to parse, and no slicing strategy will find a bundle. Do not add one.
+
+Both extraction scripts handle this the same way. When no strategy recovers the
+bundle, `proveSourceless` (`scripts/lib/bun-graph.ts`) reads the module graph.
+Only a positive proof (graph parses in the known layout, the binary names the
+requested release, every JS module is empty) raises `SourcelessBundleError` and
+switches to engine mode. Anything short of that stays the old "layout has
+changed" failure, so a moved marker in a binary that still has source is still
+a red run.
+
+Engine mode starts from the committed contracts (last extracted from source at
+2.1.337, recorded as `source.astVersion`) and corrects them with the release:
+
+| Evidence | What it settles |
+|---|---|
+| `claude plugin validate --json` on a throwaway plugin | plugin.json top-level keys, hook events, hook types: exact. MCP server fields: additions |
+| `claude doctor` on a throwaway `.claude/settings.json` | hook events and `permissions.defaultMode` values (the engine lists them): exact. Settings, `permissions.*`, `sandbox.*` keys: additions |
+| `tools-external.d.ts` embedded in the binary, `sdk-tools.d.ts` in the package | tool names, Agent model enum: additions |
+| previous contracts | everything else (frontmatter fields, agent colours) |
+
+`contracts/claude-code-contracts.json` records which applied per set under
+`source.fields`. Rules that follow from how the probes work:
+
+- **A set shrinks only where the engine enumerates it.** Elsewhere the engine
+  answers "this candidate has a schema" by complaining about a wrong-typed
+  value; silence means untyped, unknown, or hidden by a sibling key, so it is
+  never read as rejection.
+- **The engine confirms candidates, it does not list them.** Candidate names
+  come from the embedded `.d.ts` and docs, schemastore, and the committed
+  schemas. A new settings key mentioned in none of those stays unknown to the
+  linter until one of them mentions it. That is the known gap.
+- **Every probe has canaries** and throws `EngineProbeError` when they
+  misbehave: a name that cannot be valid must be reported, one that always was
+  valid must not be. A reworded engine message fails the run instead of turning
+  every candidate into a contract member. `tests/scripts/engine-probe.test.ts`
+  drives each of those paths with `tests/fixtures/fake-engine/`.
+- **Schemas are not rebuilt.** Eight of the nine keep their 2.1.337 content and
+  stamp. `plugin.schema.json` has its top-level keys reconciled (new keys as
+  `{}`) and gains an `engineChecked` block naming the release that checked it.
+- Engine mode **executes** the downloaded linux-x64 binary, with a throwaway
+  HOME and an environment of PATH plus opt-outs. It needs linux-x64; on anything
+  else the sync stops and says so.
+
+Calibrated on 2.1.337, where the source-derived schemas are ground truth:
+plugin.json keys 32/32, hook events 35/35, hook types 4/4, and no key reported
+that the release does not have. Six settings keys the probe found there
+(`autoMode`, `voiceEnabled`, …) are real keys the AST walker had missed.
+
 ### Schemastore.org as a secondary source (gitea#6)
 
 The contract-sync pipeline also fetches the four schemastore.org-curated Claude Code schemas into `contracts/schemastore/`:
@@ -87,7 +143,7 @@ The contract-sync pipeline also fetches the four schemastore.org-curated Claude 
 | `marketplace.schema.json` | sole source for the `marketplace-json` linter — no Zod source in the bundle |
 | `keybindings.schema.json` | sole source for the `keybindings-json` linter — no Zod source in the bundle |
 
-The schemastore fetch happens in `npm run extract-contracts` and on each CI release. The committed JSONs ship in the published package via the `files` array.
+The schemastore fetch happens in `npm run extract-contracts` and on each CI release, before extraction (engine mode uses the property names as candidates). The committed JSONs ship in the published package via the `files` array.
 
 ## Dependency gate — vendored, offline, fail-closed (gitea#25)
 

@@ -50,6 +50,19 @@ jobs:
             echo "claudecode-linter@$LATEST not on npm — will release."
           fi
 
+      - name: Fetch schemastore.org schemas
+        if: steps.check.outputs.skip == 'false'
+        # gitea#6: pull canonical Claude Code JSON schemas from
+        # schemastore.org and commit them so the linter ships with both
+        # the Zod-extracted contracts (runtime truth) and the schemastore
+        # copies (used as the sole source for marketplace + keybindings).
+        #
+        # Runs BEFORE extraction: for a release with no JS source the
+        # extractor asks the binary about candidate names, and the property
+        # names in these schemas are among the candidates
+        # (oleks/claudecode-linter#61).
+        run: npx tsx scripts/fetch-schemastore.ts
+
       - name: Extract contracts
         if: steps.check.outputs.skip == 'false'
         env:
@@ -61,20 +74,19 @@ jobs:
         # committed 2.1.197 contracts and tagged them v2.1.259 — the registry
         # froze for ten-plus releases with every run green
         # (oleks/claudecode-linter#28, oleks/claudecode-linter#30).
+        #
+        # From 2.1.339 the binary carries no JS source. Both scripts detect
+        # that and switch to engine mode: they RUN the downloaded linux-x64
+        # binary (`claude plugin validate`, `claude doctor`) with a throwaway
+        # HOME and an environment that holds only PATH, and read its answers.
+        # The job's secrets are not in that environment, but the binary does
+        # run in this workspace (oleks/claudecode-linter#61).
         run: |
           npx tsx scripts/extract-contracts.ts --changelog --version "${{ steps.check.outputs.latest }}"
           # Known to fail on 2.1.259 — it has its own copy of the binary-slicing
           # logic and the same layout change breaks it: oleks/claudecode-linter#31.
           npx tsx scripts/extract-plugin-schema.ts --version "${{ steps.check.outputs.latest }}"
           npx tsx scripts/generate-contracts.ts
-
-      - name: Fetch schemastore.org schemas
-        if: steps.check.outputs.skip == 'false'
-        # gitea#6: pull canonical Claude Code JSON schemas from
-        # schemastore.org and commit them so the linter ships with both
-        # the Zod-extracted contracts (runtime truth) and the schemastore
-        # copies (used as the sole source for marketplace + keybindings).
-        run: npx tsx scripts/fetch-schemastore.ts
 
       - name: Build and test
         if: steps.check.outputs.skip == 'false'

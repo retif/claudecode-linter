@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+// A stand-in for the Claude Code binary, for tests/scripts/engine-probe.test.ts.
+//
+// It answers the three invocations engine mode makes — `--version`,
+// `plugin validate --json .` and `doctor` — in the wording the real 2.1.358
+// binary uses, from the sets in `behaviour.json` beside this file. The test
+// copies both into a temp directory and edits behaviour.json to make the
+// engine misbehave in one specific way per case.
+//
+// Written to load as either CommonJS or ESM: no require, no top-level await.
+(async () => {
+	const fs = await import("node:fs");
+	const path = await import("node:path");
+	const here = path.dirname(process.argv[1]);
+	const b = JSON.parse(fs.readFileSync(path.join(here, "behaviour.json"), "utf8"));
+	const args = process.argv.slice(2);
+	const read = (rel) => {
+		try {
+			return JSON.parse(fs.readFileSync(path.join(process.cwd(), rel), "utf8"));
+		} catch {
+			return null;
+		}
+	};
+	const typeOf = (v) => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
+
+	if (args[0] === "--version") {
+		console.log(`${b.version} (Claude Code)`);
+		return;
+	}
+
+	if (args[0] === "plugin" && args[1] === "validate") {
+		if (b.validateOutput === "not-json") {
+			console.log("Validating plugin manifest: ./.claude-plugin/plugin.json");
+			return;
+		}
+		const manifest = read(".claude-plugin/plugin.json") ?? {};
+		const m = { file: "plugin.json", type: "plugin", errors: [], warnings: [] };
+		for (const [key, value] of Object.entries(manifest)) {
+			if (b.manifestSilent) break;
+			if (b.manifestRejectAll && key !== "name") {
+				m.warnings.push({ path: key, message: `Unknown field '${key}'. Claude Code ignores it at load time.` });
+			} else if (b.manifestKeys.includes(key)) {
+				if (value === null && key !== "name") {
+					m.errors.push({ path: key, message: "Invalid input: expected string, received null" });
+				}
+			} else if (b.marketplaceKeys.includes(key)) {
+				m.warnings.push({
+					path: key,
+					message: `Field '${key}' belongs in the marketplace entry (marketplace.json), not plugin.json. It's harmless here but unused — Claude Code ignores it at load time.`,
+				});
+			} else {
+				m.warnings.push({ path: key, message: `Unknown field '${key}'. Claude Code ignores it at load time.` });
+			}
+		}
+		const contents = [];
+		const hooks = read("hooks/hooks.json");
+		if (hooks && !b.omitHooksReport) {
+			const h = { file: "hooks/hooks.json", type: "hooks", errors: [], warnings: [] };
+			for (const [event, matchers] of Object.entries(hooks.hooks ?? {})) {
+				if (b.hooksSilent) break;
+				if (!b.hookEvents.includes(event)) {
+					h.warnings.push({ path: "hooks", message: `hooks.${event}: unknown hook event; entry ignored at runtime` });
+					continue;
+				}
+				matchers.forEach((matcher, i) => {
+					(matcher.hooks ?? []).forEach((hook, j) => {
+						if (!b.hookTypes.includes(hook.type)) {
+							h.errors.push({
+								path: "hooks",
+								message: `hooks.${event}.${i}.hooks.${j}: Unknown hook type "${hook.type}" — nothing it sits in is applied until the entry is fixed or removed`,
+							});
+						}
+					});
+				});
+			}
+			contents.push(h);
+		}
+		const mcp = read(".mcp.json");
+		if (mcp) {
+			const r = { file: ".mcp.json", type: "mcp", errors: [], warnings: [] };
+			for (const [name, server] of Object.entries(mcp.mcpServers ?? {})) {
+				for (const [key, value] of Object.entries(server)) {
+					const want = (b.mcpFields[server.type] ?? {})[key];
+					const leaked = b.mcpReportEverything && key !== "type";
+					if ((want && typeOf(value) !== want) || leaked) {
+						r.errors.push({
+							path: `mcpServers.${name}.${key}`,
+							message: `Invalid input: expected ${want ?? "string"}, received ${typeOf(value)}. The plugin loader drops this server at load.`,
+						});
+					}
+				}
+			}
+			contents.push(r);
+		}
+		console.log(JSON.stringify({ success: false, manifest: m, contents }));
+		process.exitCode = 1;
+		return;
+	}
+
+	if (args[0] === "doctor") {
+		console.log("Claude Code doctor");
+		console.log(`Running: native (${b.version})`);
+		if (b.doctorSilent) return;
+		const settings = read(".claude/settings.json") ?? {};
+		const file = path.join(process.cwd(), ".claude", "settings.json");
+		const lines = [];
+		const walk = (obj, schema, prefix) => {
+			if (!obj || typeof obj !== "object" || Array.isArray(obj)) return;
+			const keys = Object.keys(obj);
+			for (const [key, value] of Object.entries(obj)) {
+				const at = [...prefix, key].join(".");
+				const want = schema[key];
+				if (b.doctorReportEverything) {
+					lines.push(`${at}: Expected string, but received ${typeOf(value)}`);
+				} else if (want === undefined) {
+					continue;
+				} else if (typeof want === "object" && want.renamedTo) {
+					lines.push(`${at}: This was renamed and does nothing now. Use ${want.renamedTo}.`);
+				} else if (typeof want === "object" && want.hiddenBy) {
+					// One key masking another, as sandbox.filesystem.allowWrite is
+					// masked by .allow on 2.1.358.
+					if (!keys.includes(want.hiddenBy) && typeOf(value) !== want.type) {
+						lines.push(`${at}: Expected ${want.type}, but received ${typeOf(value)}`);
+					}
+				} else if (typeof want === "object" && want.enum) {
+					if (!want.enum.includes(value)) {
+						lines.push(
+							b.enumWithoutList
+								? `${at}: Invalid value.`
+								: `${at}: Invalid value. Expected one of: ${want.enum.map((v) => JSON.stringify(v)).join(", ")}`,
+						);
+					}
+				} else if (typeof want === "object") {
+					if (typeOf(value) !== "object") {
+						lines.push(`${at}: Expected object, but received ${typeOf(value)}`);
+					} else {
+						walk(value, want, [...prefix, key]);
+					}
+				} else if (typeOf(value) !== want) {
+					lines.push(`${at}: Expected ${want}, but received ${typeOf(value)}`);
+				}
+			}
+		};
+		const { hooks, ...rest } = settings;
+		walk(rest, b.settings, []);
+		for (const event of Object.keys(hooks ?? {})) {
+			if (b.hookEvents.includes(event)) continue;
+			lines.push(
+				b.hookEventsWithoutList
+					? `hooks.${event}: Unknown hook event "${event}" was ignored.`
+					: `hooks.${event}: Unknown hook event "${event}" was ignored. Valid events: ${b.hookEvents.join(", ")}`,
+			);
+		}
+		if (lines.length > 0) console.log("Invalid settings");
+		for (const line of lines) console.log(`- ${file} › ${line}`);
+		return;
+	}
+
+	console.error(`fake engine: unexpected arguments ${JSON.stringify(args)}`);
+	process.exitCode = 2;
+})();

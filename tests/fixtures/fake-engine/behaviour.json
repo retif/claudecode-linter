@@ -1,0 +1,31 @@
+{
+	"version": "9.9.9",
+	"manifestKeys": ["name", "description", "version", "hooks", "icon"],
+	"marketplaceKeys": ["source", "strict"],
+	"hookEvents": ["PreToolUse", "PostToolUse", "SessionStart", "Stop", "Setup", "Notification"],
+	"hookTypes": ["command", "prompt"],
+	"mcpFields": {
+		"stdio": { "command": "string", "args": "array", "env": "object" },
+		"http": { "url": "string", "headers": "object" },
+		"sse": { "url": "string", "headers": "object" }
+	},
+	"settings": {
+		"model": "string",
+		"cleanupPeriodDays": "number",
+		"includeCoAuthoredBy": "boolean",
+		"oldName": { "renamedTo": "newName" },
+		"permissions": {
+			"allow": "array",
+			"deny": "array",
+			"defaultMode": { "enum": ["acceptEdits", "default", "plan"] }
+		},
+		"sandbox": {
+			"enabled": "boolean",
+			"filesystem": {
+				"allow": "array",
+				"allowWrite": { "type": "array", "hiddenBy": "allow" },
+				"denyRead": "array"
+			}
+		}
+	}
+}

@@ -27,6 +27,13 @@ import { fileURLToPath } from "node:url";
 import * as acorn from "acorn";
 import type * as AcornWalk from "acorn-walk";
 import pc from "picocolors";
+import { proveSourceless, type BunGraph } from "./lib/bun-graph.js";
+import { assertEngineRunnable, openEngine } from "./lib/engine.js";
+import {
+	buildEngineContracts,
+	gatherEvidence,
+	type EngineProvenance,
+} from "./lib/engine-sync.js";
 
 const require = createRequire(import.meta.url);
 const walk = require("acorn-walk") as AcornWalk;
@@ -44,11 +51,40 @@ export interface CliSource {
 	sdkToolsDts: string | null;
 }
 
-function fetchCliSource(requestedVersion?: string): CliSource {
+/**
+ * A release whose binary holds no JS source (oleks/claudecode-linter#61). The
+ * download is kept on disk — engine mode runs the binary — until `cleanup`.
+ */
+export interface SourcelessRelease {
+	sourceless: true;
+	version: string;
+	binaryPath: string;
+	graph: BunGraph;
+	sdkToolsDts: string | null;
+	cleanup: () => void;
+}
+
+/**
+ * Thrown by `extractBunEmbeddedModules` when no strategy finds the bundle AND
+ * the module graph proves there is none to find. A failed slice without that
+ * proof stays a plain Error: a moved marker must not be read as "no source".
+ */
+export class SourcelessBundleError extends Error {
+	constructor(
+		readonly version: string,
+		readonly graph: BunGraph,
+		reason: string,
+	) {
+		super(`Claude Code v${version} ships no JavaScript source: ${reason}`);
+	}
+}
+
+function fetchCliSource(requestedVersion?: string): CliSource | SourcelessRelease {
 	const npmPkg = requestedVersion
 		? `@anthropic-ai/claude-code@${requestedVersion}`
 		: "@anthropic-ai/claude-code";
 	const tmp = mkdtempSync(join(tmpdir(), "claude-code-"));
+	let keepTmp = false;
 	try {
 		execSync(`npm pack ${npmPkg} --pack-destination .`, {
 			cwd: tmp,
@@ -87,7 +123,21 @@ function fetchCliSource(requestedVersion?: string): CliSource {
 
 		// New layout (>= 2.1.113): wrapper package + Bun-compiled native binary
 		// shipped in a platform-specific optional dependency.
-		const modules = fetchModulesFromNativeBinary(tmp, pkg.version);
+		let modules: string[];
+		try {
+			modules = fetchModulesFromNativeBinary(tmp, pkg.version);
+		} catch (err) {
+			if (!(err instanceof SourcelessBundleError)) throw err;
+			keepTmp = true;
+			return {
+				sourceless: true,
+				version: pkg.version,
+				binaryPath: nativeBinaryPath(tmp),
+				graph: err.graph,
+				sdkToolsDts,
+				cleanup: () => rmSync(tmp, { recursive: true, force: true }),
+			};
+		}
 		return {
 			modules,
 			source: joinModules(modules),
@@ -95,8 +145,12 @@ function fetchCliSource(requestedVersion?: string): CliSource {
 			sdkToolsDts,
 		};
 	} finally {
-		rmSync(tmp, { recursive: true, force: true });
+		if (!keepTmp) rmSync(tmp, { recursive: true, force: true });
 	}
+}
+
+export function nativeBinaryPath(tmp: string): string {
+	return join(tmp, "platform", "package", "claude");
 }
 
 /**
@@ -146,7 +200,7 @@ function fetchModulesFromNativeBinary(tmp: string, version: string): string[] {
 	}).trim();
 	execSync(`tar xzf "${tgz}"`, { cwd: platformDir, stdio: "pipe" });
 
-	const binary = readFileSync(join(platformDir, "package", "claude"));
+	const binary = readFileSync(nativeBinaryPath(tmp));
 	return extractBunEmbeddedModules(binary, version);
 }
 
@@ -225,10 +279,19 @@ export function extractBunEmbeddedModules(
 		return modules;
 	}
 
+	// Before calling this a layout change, check whether there is a bundle at
+	// all. From 2.1.339 the binary is compiled ahead of time and carries no JS
+	// source; the caller switches to engine mode on this error.
+	const verdict = proveSourceless(binary, version);
+	if (verdict.sourceless && verdict.graph) {
+		throw new SourcelessBundleError(version, verdict.graph, verdict.reason);
+	}
+
 	throw new Error(
 		`Could not recover the Claude Code v${version} bundle from the native ` +
 			`binary. Every strategy failed:\n  - ${failures.join("\n  - ")}\n` +
-			`The binary layout has probably changed again; re-measure the marker ` +
+			`The binary is not provably sourceless either (${verdict.reason}), so ` +
+			`the layout has probably changed again; re-measure the marker ` +
 			`offsets before adjusting the strategies.`,
 	);
 }
@@ -989,18 +1052,39 @@ function main() {
 		console.log(
 			pc.cyan(`▸ Reading local binary ${binaryPath} (v${requestedVersion})...`),
 		);
-		modules = extractBunEmbeddedModules(
-			readFileSync(binaryPath),
-			requestedVersion,
-		);
+		try {
+			modules = extractBunEmbeddedModules(
+				readFileSync(binaryPath),
+				requestedVersion,
+			);
+		} catch (err) {
+			if (!(err instanceof SourcelessBundleError)) throw err;
+			runEngineMode({
+				sourceless: true,
+				version: requestedVersion,
+				binaryPath: resolve(binaryPath),
+				graph: err.graph,
+				sdkToolsDts: null,
+				cleanup: () => {},
+			});
+			return;
+		}
 		source = modules.join("\n");
 		version = requestedVersion;
 		sdkToolsDts = null;
 	} else {
 		const label = requestedVersion ? `v${requestedVersion}` : "latest";
 		console.log(pc.cyan(`▸ Fetching @anthropic-ai/claude-code (${label})...`));
-		({ modules, source, version, sdkToolsDts } =
-			fetchCliSource(requestedVersion));
+		const fetched = fetchCliSource(requestedVersion);
+		if ("sourceless" in fetched) {
+			try {
+				runEngineMode(fetched);
+			} finally {
+				fetched.cleanup();
+			}
+			return;
+		}
+		({ modules, source, version, sdkToolsDts } = fetched);
 	}
 	console.log(
 		pc.cyan("▸ Parsing AST"),
@@ -1079,13 +1163,7 @@ function main() {
 	const outPath = join(rootDir, "contracts", "claude-code-contracts.json");
 
 	// Load previous contracts for census classification + merge
-	let prev: Record<string, string[]> = {};
-	try {
-		const existing = JSON.parse(readFileSync(outPath, "utf8"));
-		prev = existing.contracts ?? {};
-	} catch {
-		// First run — no previous file
-	}
+	const prev = readPreviousContracts(outPath).contracts;
 
 	const pluginFields = classifyByOverlap(
 		objectKeySets,
@@ -1231,9 +1309,41 @@ function main() {
 		);
 	}
 
+	writeContracts(outPath, version, contracts);
+}
+
+export interface PreviousContracts {
+	version: string | null;
+	contracts: Record<string, string[]>;
+	source: EngineProvenance | null;
+}
+
+export function readPreviousContracts(outPath: string): PreviousContracts {
+	try {
+		const existing = JSON.parse(readFileSync(outPath, "utf8"));
+		return {
+			version: typeof existing.version === "string" ? existing.version : null,
+			contracts: existing.contracts ?? {},
+			source: existing.source?.mode === "engine" ? existing.source : null,
+		};
+	} catch {
+		// First run — no previous file
+		return { version: null, contracts: {}, source: null };
+	}
+}
+
+/** Report drift, write the contracts file and (with --changelog) its entry. */
+function writeContracts(
+	outPath: string,
+	version: string,
+	contracts: Record<string, string[] | undefined>,
+	source?: EngineProvenance,
+): void {
+	const rootDir = join(import.meta.dirname!, "..");
 	const output = {
 		version,
 		extractedAt: new Date().toISOString(),
+		...(source ? { source } : {}),
 		contracts,
 	};
 
@@ -1246,14 +1356,18 @@ function main() {
 
 	// Write changelog entry if --changelog flag is passed
 	if (process.argv.includes("--changelog")) {
-		const md = generateChangelog(version, entries, contracts);
+		const md = generateChangelog(version, entries, contracts, source);
 		const changelogPath = join(rootDir, "CHANGELOG_ENTRY.md");
 		writeFileSync(changelogPath, md);
 		console.log(pc.cyan(`  Changelog entry written to ${changelogPath}`));
 	}
 
 	// Summary table
-	console.log(pc.bold(`  Claude Code v${version} — Extracted Contracts`));
+	console.log(
+		pc.bold(
+			`  Claude Code v${version} — ${source ? "Engine-Verified" : "Extracted"} Contracts`,
+		),
+	);
 	console.log();
 
 	const maxKeyLen = Math.max(...Object.keys(contracts).map((k) => k.length));
@@ -1261,13 +1375,79 @@ function main() {
 		if (!val) continue;
 		const arr = Array.isArray(val) ? val : [];
 		const padded = key.padEnd(maxKeyLen);
+		const how = source ? pc.dim(` [${source.fields[key] ?? "carried"}]`) : "";
 		console.log(
-			`  ${pc.white(padded)}  ${pc.bold(pc.white(String(arr.length).padStart(3)))} values  ${pc.dim(arr.join(", "))}`,
+			`  ${pc.white(padded)}  ${pc.bold(pc.white(String(arr.length).padStart(3)))} values${how}  ${pc.dim(arr.join(", "))}`,
 		);
 	}
 
 	console.log();
 	console.log(pc.dim(`  Written to ${outPath}`));
+}
+
+// ---------------------------------------------------------------------------
+// 7b. Engine mode — a release with no JS source (oleks/claudecode-linter#61)
+// ---------------------------------------------------------------------------
+
+function runEngineMode(release: SourcelessRelease): void {
+	const { version } = release;
+	console.log(
+		pc.yellow(
+			`▸ v${version} ships no JavaScript source — switching to engine mode`,
+		),
+	);
+	assertEngineRunnable();
+
+	const rootDir = join(import.meta.dirname!, "..");
+	const contractsDir = join(rootDir, "contracts");
+	const outPath = join(contractsDir, "claude-code-contracts.json");
+	const previous = readPreviousContracts(outPath);
+	if (Object.keys(previous.contracts).length === 0) {
+		throw new Error(
+			`Engine mode corrects a previous contracts file and ${outPath} has none. ` +
+				`Extract a source-bearing release (<= 2.1.337) first.`,
+		);
+	}
+	const astVersion = previous.source?.astVersion ?? previous.version;
+	if (!astVersion) {
+		throw new Error(`${outPath} does not say which release it was extracted from.`);
+	}
+
+	const engine = openEngine(release.binaryPath, version);
+	let built: ReturnType<typeof buildEngineContracts>;
+	try {
+		console.log(pc.cyan("▸ Probing the engine..."));
+		built = buildEngineContracts(
+			previous.contracts,
+			gatherEvidence({
+				engine,
+				graph: release.graph,
+				sdkToolsDts: release.sdkToolsDts,
+				sdkTools: release.sdkToolsDts ? parseToolsDts(release.sdkToolsDts) : [],
+				prev: previous.contracts,
+				contractsDir,
+			}),
+		);
+	} finally {
+		engine.close();
+	}
+
+	// The same gate as AST mode: a set that shrank by more than 30% is a broken
+	// probe until someone says otherwise.
+	const validation = validateContracts(built.contracts, previous.contracts);
+	for (const w of validation.warnings) console.log(pc.yellow(`    ⚠ ${w}`));
+	if (validation.failed && process.env.FORCE_CONTRACTS !== "1") {
+		console.log(pc.red("\n  ✗ Contract gate FAILED — engine results degraded >30%:"));
+		for (const e of validation.errors) console.log(pc.red(`    ${e}`));
+		console.log(pc.red("\n  Set FORCE_CONTRACTS=1 to override."));
+		process.exit(1);
+	}
+
+	writeContracts(outPath, version, built.contracts, {
+		mode: "engine",
+		astVersion,
+		fields: built.fields,
+	});
 }
 
 // ---------------------------------------------------------------------------
@@ -1410,6 +1590,7 @@ function generateChangelog(
 	version: string,
 	entries: DriftEntry[],
 	contracts: Record<string, string[] | undefined>,
+	source?: EngineProvenance,
 ): string {
 	const date = new Date().toISOString().slice(0, 10);
 	const lines: string[] = [];
@@ -1418,6 +1599,15 @@ function generateChangelog(
 	lines.push("");
 	lines.push(`Synced with Claude Code v${version}.`);
 	lines.push("");
+	if (source) {
+		lines.push(
+			`This release ships no JavaScript source, so the contracts were carried ` +
+				`forward from v${source.astVersion} and corrected by asking the ` +
+				`v${version} binary itself. Schemas other than plugin.json are those of ` +
+				`v${source.astVersion}.`,
+		);
+		lines.push("");
+	}
 
 	const changed = entries.filter(
 		(e) => e.added.length > 0 || e.removed.length > 0,

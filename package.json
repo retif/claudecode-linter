@@ -17,7 +17,7 @@
 		"deps:update": "ncu -u",
 		"knip": "knip --exclude types",
 		"check-deps": "tsx scripts/check-deps.ts",
-		"extract-contracts": "tsx scripts/extract-contracts.ts && tsx scripts/extract-plugin-schema.ts && tsx scripts/fetch-schemastore.ts",
+		"extract-contracts": "tsx scripts/fetch-schemastore.ts && tsx scripts/extract-contracts.ts && tsx scripts/extract-plugin-schema.ts",
 		"extract-plugin-schema": "tsx scripts/extract-plugin-schema.ts",
 		"fetch-module-replacements": "tsx scripts/fetch-module-replacements.ts",
 		"fetch-schemastore": "tsx scripts/fetch-schemastore.ts",

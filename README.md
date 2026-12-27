@@ -9,7 +9,7 @@
 
 Claude Code reports a bad `plugin.json`, hook or MCP server only when a session starts. Much of the rest it drops without a word: a skill in the wrong folder, a hook script that doesn't exist, an `@import` five levels deep. `claudecode-linter` finds these in your editor or CI, with the file and field that is wrong.
 
-- **The same checks Claude Code runs.** The schemas are extracted from each Claude Code release's own validators, so an error here is one Claude Code would raise.
+- **The same checks Claude Code runs.** The schemas are extracted from Claude Code's own validators, and each release is checked against the Claude Code binary itself, so an error here is one Claude Code would raise.
 - **Every artifact type.** Plugin manifests, skills, agents, commands, hooks, MCP servers, settings, `CLAUDE.md`, LSP servers, monitors, marketplaces and keybindings.
 - **Broken references.** Hook scripts, `@imports`, skills an agent names and component paths in `plugin.json` must exist, and files in the wrong place are flagged.
 - **Rules aware of scope.** User, project and plugin files are judged by the rules that apply where they live.
@@ -86,7 +86,7 @@ The rules fall into four groups.
 
 ### Schema validation: what Claude Code would reject
 
-Eleven `*/schema-valid` rules validate each file against a JSON Schema. Nine of those schemas (`plugin-json`, `settings-json`, `skill-md`, `agent-md`, `command-md`, `hooks-json`, `mcp-json`, `lsp-json`, `monitors-json`) are **extracted from the Claude Code bundle itself**, from the validators the runtime calls `.safeParse()` on. They are re-extracted on every Claude Code release. `marketplace-json` and `keybindings-json` have no validator in the bundle, so they use the [schemastore.org](https://www.schemastore.org) schemas.
+Eleven `*/schema-valid` rules validate each file against a JSON Schema. Nine of those schemas (`plugin-json`, `settings-json`, `skill-md`, `agent-md`, `command-md`, `hooks-json`, `mcp-json`, `lsp-json`, `monitors-json`) are **extracted from the Claude Code bundle itself**, from the validators the runtime calls `.safeParse()` on. Up to Claude Code 2.1.337 they were re-extracted on every release. Later releases ship no JavaScript to extract from, so those schemas are carried forward, and on each release the set of names the linter accepts (plugin.json keys, hook events and types, settings keys, tools) is corrected by asking the release's own `claude plugin validate` and `claude doctor`. A field's *type* that changed after 2.1.337 is not picked up this way. `marketplace-json` and `keybindings-json` have no validator in the bundle, so they use the [schemastore.org](https://www.schemastore.org) schemas.
 
 This catches:
 
@@ -273,7 +273,7 @@ You can replace `--ro-bind / /` with narrower `--ro-bind` entries (e.g. `/usr`, 
 
 ## Versioning
 
-The version tracks the Claude Code release whose validators it was built from. `2.1.69` is synced with Claude Code v2.1.69. A fix to the linter alone ships as `2.1.69-patch.1`, `-patch.2` and so on, and the next Claude Code release supersedes them. A scheduled job checks for a new Claude Code version every six hours, re-extracts the schemas, tests and publishes.
+The version tracks the Claude Code release whose validators it was built from. `2.1.69` is synced with Claude Code v2.1.69. A fix to the linter alone ships as `2.1.69-patch.1`, `-patch.2` and so on, and the next Claude Code release supersedes them. A scheduled job checks for a new Claude Code version every six hours, syncs the contracts with it, tests and publishes.
 
 ## Development
 

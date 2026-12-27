@@ -28,7 +28,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pc from "picocolors";
-import { extractBunEmbeddedModules } from "./extract-contracts.js";
+import {
+	extractBunEmbeddedModules,
+	nativeBinaryPath,
+	readPreviousContracts,
+	SourcelessBundleError,
+	type SourcelessRelease,
+} from "./extract-contracts.js";
+import { assertEngineRunnable, openEngine } from "./lib/engine.js";
+import { gatherEvidence, reconcilePluginSchema } from "./lib/engine-sync.js";
 
 // ---------------------------------------------------------------------------
 // 1. Bundle acquisition — the module recovery is shared with
@@ -62,11 +70,14 @@ export interface BundleResult {
 	moduleRanges: ModuleRange[];
 }
 
-export function fetchBundle(requestedVersion?: string): BundleResult {
+export function fetchBundle(
+	requestedVersion?: string,
+): BundleResult | SourcelessRelease {
 	const npmPkg = requestedVersion
 		? `@anthropic-ai/claude-code@${requestedVersion}`
 		: "@anthropic-ai/claude-code";
 	const tmp = mkdtempSync(join(tmpdir(), "claude-plugin-schema-"));
+	let keepTmp = false;
 	try {
 		execSync(`npm pack ${npmPkg} --pack-destination .`, {
 			cwd: tmp,
@@ -99,8 +110,25 @@ export function fetchBundle(requestedVersion?: string): BundleResult {
 			encoding: "utf8",
 		}).trim();
 		execSync(`tar xzf "${ptgz}"`, { cwd: platformDir, stdio: "pipe" });
-		const binary = readFileSync(join(platformDir, "package", "claude"));
-		const modules = extractBunEmbeddedModules(binary, pkg.version);
+		const binary = readFileSync(nativeBinaryPath(tmp));
+		let modules: string[];
+		try {
+			modules = extractBunEmbeddedModules(binary, pkg.version);
+		} catch (err) {
+			// No source to walk (oleks/claudecode-linter#61): hand the binary to
+			// engine mode instead, still on disk.
+			if (!(err instanceof SourcelessBundleError)) throw err;
+			keepTmp = true;
+			const dts = join(tmp, "package", "sdk-tools.d.ts");
+			return {
+				sourceless: true,
+				version: pkg.version,
+				binaryPath: nativeBinaryPath(tmp),
+				graph: err.graph,
+				sdkToolsDts: existsSync(dts) ? readFileSync(dts, "utf8") : null,
+				cleanup: () => rmSync(tmp, { recursive: true, force: true }),
+			};
+		}
 		const corpus = buildCorpusWithRanges(modules);
 		return {
 			source: corpus.source,
@@ -109,7 +137,7 @@ export function fetchBundle(requestedVersion?: string): BundleResult {
 			moduleRanges: corpus.moduleRanges,
 		};
 	} finally {
-		rmSync(tmp, { recursive: true, force: true });
+		if (!keepTmp) rmSync(tmp, { recursive: true, force: true });
 	}
 }
 
@@ -4003,6 +4031,116 @@ export function schemaTargets(): SchemaTarget[] {
 }
 
 // ---------------------------------------------------------------------------
+// 8b. Engine mode — a release with no JS source (oleks/claudecode-linter#61)
+// ---------------------------------------------------------------------------
+
+/**
+ * With no source there is no Zod to walk, so no schema can be rebuilt. The
+ * committed schemas stay as extracted from the last source-bearing release and
+ * keep saying so in `extractedFromClaudeCodeVersion`. Rewriting that stamp
+ * would claim a provenance they do not have.
+ *
+ * plugin.json is the exception, because its validator names the keys it does
+ * not know: the top-level property set is reconciled with the binary and the
+ * file records which release checked it.
+ */
+function runEngineSchemaMode(release: SourcelessRelease): void {
+	const { version } = release;
+	console.log(
+		pc.yellow(
+			`▸ v${version} ships no JavaScript source — schemas cannot be re-extracted`,
+		),
+	);
+	assertEngineRunnable();
+
+	const contractsDir = join(import.meta.dirname!, "..", "contracts");
+	const outPath = join(contractsDir, "plugin.schema.json");
+	let wrapper: Record<string, unknown>;
+	try {
+		wrapper = JSON.parse(readFileSync(outPath, "utf8"));
+	} catch {
+		throw new Error(
+			`Engine mode reconciles a previous plugin schema and ${outPath} has none. ` +
+				"Extract a source-bearing release (<= 2.1.337) first.",
+		);
+	}
+	const prevSchema = wrapper.schema as Record<string, unknown> | undefined;
+	if (!prevSchema || typeof prevSchema !== "object") {
+		throw new Error(`${outPath} holds no schema to reconcile.`);
+	}
+
+	const engine = openEngine(release.binaryPath, version);
+	let engineKeys: Set<string>;
+	try {
+		engineKeys = gatherEvidence({
+			engine,
+			graph: release.graph,
+			sdkToolsDts: release.sdkToolsDts,
+			sdkTools: [],
+			prev: readPreviousContracts(
+				join(contractsDir, "claude-code-contracts.json"),
+			).contracts,
+			contractsDir,
+		}).pluginManifestKeys;
+	} finally {
+		engine.close();
+	}
+
+	const result = reconcilePluginSchema(prevSchema, engineKeys);
+	const prevCount = Object.keys(
+		(prevSchema.properties as object | undefined) ?? {},
+	).length;
+	// Same threshold as the AST drift gate: the engine dropping a third of the
+	// manifest keys in one release is a probe that stopped working.
+	if (result.removed.length > prevCount * 0.3 && process.env.FORCE_SCHEMA !== "1") {
+		console.log(
+			pc.red(
+				`  ✗ The engine rejects ${result.removed.length} of ${prevCount} plugin.json keys ` +
+					`(${result.removed.join(", ")}). Set FORCE_SCHEMA=1 to override.`,
+			),
+		);
+		process.exit(1);
+	}
+
+	const before = wrapper.engineChecked as { added?: string[] } | undefined;
+	const props = result.schema.properties as Record<string, unknown>;
+	writeFileSync(
+		outPath,
+		JSON.stringify(
+			{
+				...wrapper,
+				engineChecked: {
+					claudeCodeVersion: version,
+					checkedAt: new Date().toISOString(),
+					// Keys held as `{}` because only the engine vouches for them.
+					added: [...new Set([...(before?.added ?? []), ...result.added])]
+						.filter((k) => k in props)
+						.sort(),
+					removed: result.removed,
+				},
+				schema: result.schema,
+			},
+			null,
+			"\t",
+		) + "\n",
+	);
+	console.log(
+		pc.cyan(
+			`▸ Plugin schema checked against the v${version} engine: ` +
+				`${Object.keys(props).length} top-level keys, ` +
+				`+${result.added.length} (${result.added.join(", ") || "none"}), ` +
+				`-${result.removed.length} (${result.removed.join(", ") || "none"})`,
+		),
+	);
+	for (const target of schemaTargets()) {
+		if (target.file === "plugin.schema.json") continue;
+		console.log(
+			pc.dim(`  ${target.label} schema carried from the last source-bearing release`),
+		);
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 9. Main
 // ---------------------------------------------------------------------------
 
@@ -4041,7 +4179,16 @@ function main() {
 		console.log(
 			pc.cyan(`▸ Fetching @anthropic-ai/claude-code (${label})...`),
 		);
-		({ source, version, moduleRanges } = fetchBundle(requestedVersion));
+		const fetched = fetchBundle(requestedVersion);
+		if ("sourceless" in fetched) {
+			try {
+				runEngineSchemaMode(fetched);
+			} finally {
+				fetched.cleanup();
+			}
+			return;
+		}
+		({ source, version, moduleRanges } = fetched);
 	}
 	console.log(
 		pc.cyan("▸ Indexing definitions"),
