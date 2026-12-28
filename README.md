@@ -2,27 +2,27 @@
 
 [![CI](https://github.com/retif/claudecode-linter/actions/workflows/ci.yml/badge.svg)](https://github.com/retif/claudecode-linter/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/claudecode-linter)](https://www.npmjs.com/package/claudecode-linter)
+[![npm downloads](https://img.shields.io/npm/dm/claudecode-linter)](https://www.npmjs.com/package/claudecode-linter)
 [![license](https://img.shields.io/npm/l/claudecode-linter)](https://github.com/retif/claudecode-linter/blob/main/LICENSE)
 [![Socket Badge](https://socket.dev/api/badge/npm/package/claudecode-linter)](https://socket.dev/npm/package/claudecode-linter)
 
-**Catch broken [Claude Code](https://docs.anthropic.com/en/docs/claude-code) plugins and config before Claude Code does.**
-
-Claude Code reports a bad `plugin.json`, hook or MCP server only when a session starts. Much of the rest it drops without a word: a skill in the wrong folder, a hook script that doesn't exist, an `@import` five levels deep. `claudecode-linter` finds these in your editor or CI, with the file and field that is wrong.
-
-- **The same checks Claude Code runs.** The schemas are extracted from Claude Code's own validators, and each release is checked against the Claude Code binary itself, so an error here is one Claude Code would raise.
-- **Every artifact type.** Plugin manifests, skills, agents, commands, hooks, MCP servers, settings, `CLAUDE.md`, LSP servers, monitors, marketplaces and keybindings.
-- **Broken references.** Hook scripts, `@imports`, skills an agent names and component paths in `plugin.json` must exist, and files in the wrong place are flagged.
-- **Rules aware of scope.** User, project and plugin files are judged by the rules that apply where they live.
-- **Auto-fix.** `--fix` and `--format` repair what can be repaired mechanically.
-- **Built for CI.** JSON output, per-rule severity in `.claudecode-lint.yaml` and a non-zero exit on errors.
-
-![demo](assets/demo.gif)
-
-## Quick start
+**A linter and validator for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) plugins, skills, agents, hooks, MCP servers and settings. It catches what Claude Code rejects at startup and what it drops without telling you.**
 
 ```bash
 npx claudecode-linter path/to/your-plugin/
 ```
+
+Claude Code reports a bad `plugin.json`, hook or MCP server only when a session starts. Much of the rest it drops without a word: a skill in the wrong folder, a hook script that doesn't exist, an `@import` five levels deep. `claudecode-linter` finds these before you ship, with the file, the position and the field that is wrong.
+
+![demo](assets/demo.gif)
+
+- **141 rules over 12 file types**: `plugin.json`, `SKILL.md`, agents, commands, `hooks.json`, `.mcp.json`, `settings.json`, `CLAUDE.md`, LSP servers, monitors, marketplaces and keybindings.
+- **The checks Claude Code itself runs.** The schemas come from Claude Code's own validators, and every release is checked against the Claude Code binary.
+- **Broken references.** Hook scripts, `@imports`, skills an agent names and component paths in `plugin.json` must exist, and files in the wrong place are flagged.
+- **Auto-fix.** `--fix` repairs what can be repaired mechanically.
+- **Runs where you work**: the command line, [GitHub Actions](#github-action), [pre-commit](#pre-commit) and [inside Claude Code](#inside-claude-code).
+
+## Example
 
 Here it is on a small plugin with six common mistakes:
 
@@ -51,14 +51,76 @@ acme-tools/skill/rollback/SKILL.md
 
 Claude Code would start this plugin without the `rollback` skill and without the MCP server, and with a guard hook that points at a script that isn't there. It never mentions the skill at all.
 
-## Install
+## Four ways to run it
+
+### Command line
 
 ```bash
-npm install -g claudecode-linter     # then: claudecode-linter path/
-npx claudecode-linter path/          # or run without installing
+npx claudecode-linter path/          # run without installing
+npm install -g claudecode-linter     # or install it: claudecode-linter path/
 ```
 
-Container images and a build from source are described under [Running on untrusted plugins](#running-on-untrusted-plugins) and [Development](#development).
+Node 18 or later. [Container images](#running-on-untrusted-plugins) are published too.
+
+### GitHub Action
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: retif/claudecode-linter@v2
+```
+
+Findings appear as annotations on the changed lines of the pull request, and the job fails on any error.
+
+| Input | Default | |
+|-------|---------|-|
+| `path` | `.` | what to lint; several paths separated by spaces |
+| `args` | | extra options, e.g. `--quiet` or `--disable claude-md/file-length` |
+| `version` | the action's own version | the `claudecode-linter` npm version to run |
+| `annotations` | `true` | `false` prints plain text instead of annotations |
+
+`@v2` follows every release. Pin a tag such as `@v2.1.358` to stay on one version.
+
+### pre-commit
+
+In `.pre-commit-config.yaml`, for [pre-commit](https://pre-commit.com):
+
+```yaml
+repos:
+  - repo: https://github.com/retif/claudecode-linter
+    rev: v2.1.358-patch.1 # `pre-commit autoupdate` moves this to the latest release
+    hooks:
+      - id: claudecode-linter
+```
+
+The hook runs only when a commit touches a Claude Code file, and then lints the whole repository, because several rules follow references between files. `claudecode-linter-fix` is the same with `--fix`.
+
+Without pre-commit, a plain git hook that stays quiet in repositories with no Claude Code files:
+
+```bash
+claudecode-linter --detect . >/dev/null 2>&1 && claudecode-linter .
+```
+
+### Inside Claude Code
+
+```
+/plugin marketplace add retif/claudecode-linter
+/plugin install claudecode-linter@claudecode-linter
+```
+
+The plugin lints each `plugin.json`, `SKILL.md`, agent, command, `hooks.json`, `.mcp.json`, `settings.json` or `CLAUDE.md` right after Claude writes it, and hands any error back to Claude to fix. `/claudecode-linter:lint [path] [--fix]` lints on request. Details and switches are in [`plugin/README.md`](plugin/README.md).
+
+## How it differs from `claude plugin validate`
+
+Claude Code has a built-in `claude plugin validate`, which checks a plugin or marketplace against the schema of the Claude Code you have installed. Use it. `claudecode-linter` covers what it leaves out:
+
+- **Files outside a plugin**: `settings.json`, `.mcp.json`, `CLAUDE.md` and keybindings in a project or in `~/.claude`.
+- **References between files**: hook scripts, `@imports`, skills an agent names, files at a path Claude Code never reads.
+- **Auto-fix**, per-rule configuration and severity, and annotations in pull requests.
+- **No Claude Code needed** on the machine or CI runner that runs it.
 
 ## What it checks
 
@@ -86,7 +148,7 @@ The rules fall into four groups.
 
 ### Schema validation: what Claude Code would reject
 
-Eleven `*/schema-valid` rules validate each file against a JSON Schema. Nine of those schemas (`plugin-json`, `settings-json`, `skill-md`, `agent-md`, `command-md`, `hooks-json`, `mcp-json`, `lsp-json`, `monitors-json`) are **extracted from the Claude Code bundle itself**, from the validators the runtime calls `.safeParse()` on. Up to Claude Code 2.1.337 they were re-extracted on every release. Later releases ship no JavaScript to extract from, so those schemas are carried forward, and on each release the set of names the linter accepts (plugin.json keys, hook events and types, settings keys, tools) is corrected by asking the release's own `claude plugin validate` and `claude doctor`. A field's *type* that changed after 2.1.337 is not picked up this way. `marketplace-json` and `keybindings-json` have no validator in the bundle, so they use the [schemastore.org](https://www.schemastore.org) schemas.
+Eleven `*/schema-valid` rules validate each file against a JSON Schema. Nine of those schemas (`plugin-json`, `settings-json`, `skill-md`, `agent-md`, `command-md`, `hooks-json`, `mcp-json`, `lsp-json`, `monitors-json`) are **extracted from Claude Code itself**, from the validators the runtime calls `.safeParse()` on. `marketplace-json` and `keybindings-json` have no validator there, so they use the [schemastore.org](https://www.schemastore.org) schemas. [How the schemas stay current](#how-it-stays-in-step-with-claude-code) is described below.
 
 This catches:
 
@@ -140,7 +202,7 @@ claudecode-linter --detect path/             # print the artifact types found; e
 
 | Option | |
 |--------|-|
-| `--output human\|json` | output format (default `human`) |
+| `--output human\|json\|github` | output format (default `human`); `github` writes workflow annotations |
 | `--quiet` | errors only |
 | `--scope user\|project\|subdirectory` | lint only files of one scope |
 | `--ignore <globs>` | comma-separated glob patterns to skip |
@@ -178,33 +240,6 @@ JSON and Markdown layout comes from [prettier](https://prettier.io/). The rest i
 | `skill-md`, `agent-md`, `command-md` | normalised frontmatter YAML, kebab-case names, quoting of values YAML would misread |
 | `claude-md` | a blank line before each heading |
 
-## In CI and git hooks
-
-**GitHub Actions:**
-
-```yaml
-- uses: actions/setup-node@v6
-  with:
-    node-version: 22
-- run: npx claudecode-linter .
-```
-
-The job fails on any error-severity finding. Add `--quiet` to keep the log to errors only, or `--output json` to feed another tool.
-
-**A git hook that only runs in repositories containing Claude Code artifacts:**
-
-```bash
-claudecode-linter --detect . >/dev/null 2>&1 && claudecode-linter .
-```
-
-**Exit codes:**
-
-| Code | Meaning |
-|------|---------|
-| 0 | no errors (warnings allowed) |
-| 1 | errors found |
-| 2 | fatal error |
-
 ## Configuration
 
 ```bash
@@ -223,6 +258,22 @@ rules:
 ```
 
 `skill-md/description-max-length` defaults to 1536 characters. That is where Claude Code's skill listing truncates a description, set by Claude Code's `skillListingMaxDescChars` setting. If you raise that setting, raise `max` to match.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | no errors (warnings allowed) |
+| 1 | errors found |
+| 2 | fatal error |
+
+`--output json` feeds another tool, and `--output github` writes GitHub workflow annotations.
+
+## How it stays in step with Claude Code
+
+The version tracks the Claude Code release it was built against. `2.1.69` is synced with Claude Code v2.1.69. A fix to the linter alone ships as `2.1.69-patch.1`, `-patch.2` and so on, and the next Claude Code release supersedes them. A scheduled job checks for a new Claude Code version every six hours, syncs with it, tests and publishes.
+
+Up to Claude Code 2.1.337 the schemas were re-extracted from the Claude Code bundle on every release. Later releases ship no JavaScript to extract from, so the schemas are carried forward, and on each release the set of names the linter accepts (plugin.json keys, hook events and types, settings keys, tools) is corrected by asking the release's own `claude plugin validate` and `claude doctor`. A field's *type* that changed after 2.1.337 is not picked up this way.
 
 ## Running on untrusted plugins
 
@@ -271,10 +322,6 @@ bwrap --ro-bind / / --bind "$PWD" "$PWD" --dev /dev --proc /proc --tmpfs /tmp \
 
 You can replace `--ro-bind / /` with narrower `--ro-bind` entries (e.g. `/usr`, `/nix` and the target) to limit what can be read. [`SECURITY.md`](SECURITY.md) has the full security model and how to report a vulnerability.
 
-## Versioning
-
-The version tracks the Claude Code release whose validators it was built from. `2.1.69` is synced with Claude Code v2.1.69. A fix to the linter alone ships as `2.1.69-patch.1`, `-patch.2` and so on, and the next Claude Code release supersedes them. A scheduled job checks for a new Claude Code version every six hours, syncs the contracts with it, tests and publishes.
-
 ## Development
 
 ```bash
@@ -295,6 +342,10 @@ npm run build && npm test
 ```
 
 `-- --changelog` also writes `CHANGELOG_ENTRY.md`, the drift report the release job publishes. How the extractor works and how a release reaches npm are covered in [`CLAUDE.md`](CLAUDE.md) and [`docs/RELEASING.md`](docs/RELEASING.md). Merging a fix does not release it.
+
+## Feedback
+
+A rule that fires on a file Claude Code loads without complaint is a bug here. [Open an issue](https://github.com/retif/claudecode-linter/issues) with the file and the rule ID. The same goes for something Claude Code rejects or ignores that the linter let through.
 
 ## License
 

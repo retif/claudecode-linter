@@ -40,7 +40,7 @@ src/
   discovery.ts      Find artifacts by convention, detect scope (user/project/subdirectory)
   linters/          One file per artifact type, each exports a Linter
   fixers/           Auto-fix implementations (plugin-json key sorting, frontmatter normalization)
-  formatters/       Output formatting (human with picocolors, JSON)
+  formatters/       Output formatting (human with picocolors, JSON, GitHub annotations)
   utils/            Shared helpers (YAML frontmatter parser, kebab-case validation)
 contracts/
   claude-code-contracts.json  Extracted contracts from Claude Code (source of truth)
@@ -171,6 +171,21 @@ asserts each of those paths exits non-zero.
 Refresh deliberately with `npm run fetch-module-replacements` (`--ref <sha>` to
 pin an upstream commit). The `refresh-module-replacements` workflow does this
 weekly and opens a PR, so an upstream edit arrives as a diff someone reviews.
+
+## Distribution surfaces (gitea#62)
+
+Besides the npm package, the repo is consumed three ways. Each depends on
+something outside its own file:
+
+| Surface | File | Depends on |
+|---|---|---|
+| GitHub Action | `action.yml` (composite) | runs `npx claudecode-linter@<version of package.json at the action ref>`, so a ref whose version is not on npm fails. The `v2` tag is moved by both release workflows **after** publish. In this repo's CI, `uses: ./` runs the local `dist/` instead |
+| pre-commit | `.pre-commit-hooks.yaml` (`language: node`) | pre-commit installs the repo itself, so `dist/` must be built on install: the `prepare` script does it. `prepare` is guarded (needs `src/` and an installed `typescript`) because the Dockerfile runs `npm ci` with only `package.json` present |
+| Claude Code plugin | `plugin/` + `.claude-plugin/marketplace.json` | the PostToolUse hook runs `npx claudecode-linter@<plugin version>`. `ci/set-version.mjs` writes `package.json` and `plugin/.claude-plugin/plugin.json` together; never bump one by hand. `tests/plugin/plugin.test.ts` fails when they differ |
+
+The plugin's hook is advice and fails open: anything other than "the linter ran
+and found errors" exits 0 silently. `--output github` (`src/formatters/github.ts`)
+is what the Action uses for annotations.
 
 ## Linter Pattern
 
