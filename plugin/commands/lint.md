@@ -4,7 +4,9 @@ argument-hint: "[path] [--fix]"
 allowed-tools: Bash(npx claudecode-linter:*), Bash(claudecode-linter:*), Read, Edit
 ---
 
-Lint Claude Code artifacts with `claudecode-linter`.
+# Lint Claude Code artifacts
+
+Run `claudecode-linter` and fix what it reports.
 
 Target and options: `$ARGUMENTS`. With no target, lint the current directory.
 
