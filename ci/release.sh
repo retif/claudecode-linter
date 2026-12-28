@@ -48,9 +48,9 @@ git commit -m "release: sync with Claude Code v${VERSION}"
 git tag -a "v${VERSION}" -m "v${VERSION}"
 
 # Push
-PUSH_URL=$(echo "${CI_REPO_CLONE_URL}" | sed "s|://|://${REGISTRY_TOKEN}@|")
+PUSH_URL="${CI_REPO_CLONE_URL/:\/\//:\/\/${REGISTRY_TOKEN}@}"
 echo "==> Pushing v${VERSION}..."
-git push "${PUSH_URL}" HEAD:${CI_COMMIT_BRANCH} --tags
+git push "${PUSH_URL}" "HEAD:${CI_COMMIT_BRANCH}" --tags
 
 # Pack + publish to the Gitea npm registry via the SHARED scriptset
 # (oleks/emmett#44). The same ci/stage.sh + ci/publish.sh run locally on
@@ -103,6 +103,6 @@ curl -sf -X POST \
 	"${GITEA_API}/repos/${REPO_PATH}/releases/${RELEASE_ID}/assets?name=${TARBALL_NAME}"
 
 # Cleanup CI-only files
-rm -f CHANGELOG_ENTRY.md .claude-code-version *.tgz "${HOME}/.npmrc"
+rm -f CHANGELOG_ENTRY.md .claude-code-version ./*.tgz "${HOME}/.npmrc"
 rm -rf .stage
 echo "==> Released v${VERSION}"
