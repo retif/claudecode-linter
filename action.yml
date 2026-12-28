@@ -1,0 +1,56 @@
+name: claudecode-linter
+description: Lint Claude Code plugins and config (plugin.json, skills, agents, hooks, MCP, settings, CLAUDE.md) and annotate the findings on the pull request.
+author: retif
+branding:
+  icon: check-circle
+  color: orange
+
+inputs:
+  path:
+    description: What to lint. One or more space-separated paths, relative to the repository root.
+    required: false
+    default: "."
+  args:
+    description: Extra command-line options, e.g. "--quiet" or "--disable claude-md/file-length".
+    required: false
+    default: ""
+  version:
+    description: claudecode-linter version to run from npm. Defaults to the version of the action ref in use.
+    required: false
+    default: ""
+  annotations:
+    description: Report findings as workflow annotations ("true") or as plain text ("false").
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Run claudecode-linter
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_ANNOTATIONS: ${{ inputs.annotations }}
+      run: |
+        set -euo pipefail
+
+        output=human
+        if [ "$INPUT_ANNOTATIONS" = "true" ]; then output=github; fi
+
+        # A checkout of this repository that has been built (this repo's own
+        # CI) runs that build. Everyone else gets the published package.
+        if [ -z "$INPUT_VERSION" ] && [ -f "$GITHUB_ACTION_PATH/dist/index.js" ] && [ -d "$GITHUB_ACTION_PATH/node_modules" ]; then
+          runner=(node "$GITHUB_ACTION_PATH/dist/index.js")
+        else
+          version="$INPUT_VERSION"
+          if [ -z "$version" ]; then
+            version=$(node -p "require(process.env.GITHUB_ACTION_PATH + '/package.json').version")
+          fi
+          runner=(npx --yes "claudecode-linter@$version")
+        fi
+
+        # INPUT_ARGS and INPUT_PATH are split on whitespace on purpose.
+        # shellcheck disable=SC2086
+        "${runner[@]}" --output "$output" $INPUT_ARGS $INPUT_PATH

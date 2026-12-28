@@ -18,6 +18,7 @@ import { sanitizeForTerminal } from "./utils/terminal.js";
 import { discoverArtifacts, detectArtifactTypes } from "./discovery.js";
 import { formatHuman } from "./formatters/human.js";
 import { formatJson } from "./formatters/json.js";
+import { formatGithub } from "./formatters/github.js";
 import { pluginJsonLinter } from "./linters/plugin-json.js";
 import { skillMdLinter } from "./linters/skill-md.js";
 import { agentMdLinter } from "./linters/agent-md.js";
@@ -172,7 +173,7 @@ sade("claudecode-linter", true)
 		"Format all artifacts for consistent style (no lint output)",
 		false,
 	)
-	.option("--output", "Output format: human | json", "human")
+	.option("--output", "Output format: human | json | github", "human")
 	.option("--config", "Config file path")
 	.option("--scope", "Filter by scope: user | project | subdirectory")
 	.option("--ignore", "Comma-separated glob patterns to ignore")
@@ -436,7 +437,12 @@ sade("claudecode-linter", true)
 				const output =
 					opts.output === "json"
 						? formatJson(results, !!opts.quiet)
-						: formatHuman(results, !!opts.quiet);
+						: opts.output === "github"
+							? formatGithub(results, !!opts.quiet, {
+									cwd: process.cwd(),
+									workspace: process.env.GITHUB_WORKSPACE,
+								})
+							: formatHuman(results, !!opts.quiet);
 
 				process.stdout.write(output + "\n");
 			}

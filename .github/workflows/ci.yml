@@ -40,6 +40,39 @@ jobs:
       - name: Validate package publishing
         run: npx publint
 
+  action-self-test:
+    name: Action self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # With dist/ built, `uses: ./` runs this checkout instead of the npm package.
+      - name: Install and build
+        run: npm ci && npm run build
+
+      - name: Clean plugin passes
+        uses: ./
+        with:
+          path: plugin .claude-plugin/marketplace.json
+
+      - name: Broken plugin fails
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          path: tests/fixtures/demo-plugin
+
+      - name: Check that the broken plugin failed the step
+        run: |
+          if [ "${{ steps.broken.outcome }}" != "failure" ]; then
+            echo "::error::the action passed a fixture that has lint errors"
+            exit 1
+          fi
+
   release-dry-run:
     name: Release dry run
     runs-on: ubuntu-latest
