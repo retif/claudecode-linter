@@ -72,7 +72,10 @@ jobs:
           # Trusted publishing (OIDC) needs npm >= 11.5.1; setup-node's Node 22 ships npm 10.
           # Pinned to 11: npm 12 requires Node >= 22 and refuses to install here.
           npm install -g npm@11
-          npm publish --ignore-scripts --access public --provenance
+          # A -patch.N version is a semver prerelease, and npm 11 refuses to
+          # publish one without an explicit tag. `latest` is what npm 10 chose
+          # by default, and it is what makes `npx claudecode-linter` pick up a fix.
+          npm publish --ignore-scripts --access public --provenance --tag latest
 
 
       # `uses: retif/claudecode-linter@v2` resolves this tag. It moves only after

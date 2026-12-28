@@ -91,7 +91,7 @@ In `.pre-commit-config.yaml`, for [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/retif/claudecode-linter
-    rev: v2.1.358-patch.1 # `pre-commit autoupdate` moves this to the latest release
+    rev: v2.1.358-patch.2 # `pre-commit autoupdate` moves this to the latest release
     hooks:
       - id: claudecode-linter
 ```
