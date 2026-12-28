@@ -4,11 +4,18 @@ Runs [claudecode-linter](https://github.com/retif/claudecode-linter) inside Clau
 
 ## Install
 
-Inside Claude Code:
+Inside Claude Code. Run these one at a time, each as its own message:
 
 ```
 /plugin marketplace add retif/claudecode-linter
+```
+
+```
 /plugin install claudecode-linter@claudecode-linter
+```
+
+```
+/reload-plugins
 ```
 
 Or from a terminal:
@@ -18,7 +25,7 @@ claude plugin marketplace add retif/claudecode-linter
 claude plugin install claudecode-linter@claudecode-linter
 ```
 
-A session that was already open picks the plugin up after `/reload-plugins` or a restart. After that there is nothing to start: the check runs by itself.
+After a terminal install, a session that was already open needs `/reload-plugins` or a restart. After that there is nothing to start: the check runs by itself.
 
 ## What it adds
 

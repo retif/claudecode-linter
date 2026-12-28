@@ -106,12 +106,21 @@ claudecode-linter --detect . >/dev/null 2>&1 && claudecode-linter .
 
 ### Inside Claude Code
 
+Run these one at a time, each as its own message:
+
 ```
 /plugin marketplace add retif/claudecode-linter
+```
+
+```
 /plugin install claudecode-linter@claudecode-linter
 ```
 
-In a session that is already open, run `/reload-plugins` afterwards. There is nothing else to start: the plugin lints each `plugin.json`, `SKILL.md`, agent, command, `hooks.json`, `.mcp.json`, `settings.json` or `CLAUDE.md` right after Claude writes it, and hands any error back to Claude to fix. `/claudecode-linter:lint [path] [--fix]` lints on request.
+```
+/reload-plugins
+```
+
+There is nothing else to start: the plugin lints each `plugin.json`, `SKILL.md`, agent, command, `hooks.json`, `.mcp.json`, `settings.json` or `CLAUDE.md` right after Claude writes it, and hands any error back to Claude to fix. `/claudecode-linter:lint [path] [--fix]` lints on request.
 
 It needs Node 18 or later with `npx` on your `PATH`, and network access the first time, to download the linter. A `claudecode-linter` already on your `PATH` is used instead, so keep a global install current. Requirements, updating and switches are in [`plugin/README.md`](plugin/README.md).
 
