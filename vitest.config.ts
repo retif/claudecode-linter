@@ -12,6 +12,7 @@ const SUBPROCESS_SUITES = [
   "tests/scripts/check-mirror-drift.test.ts",
   "tests/scripts/mirror-sync.test.ts",
   "tests/resource-limits.test.ts",
+  "tests/plugin/plugin.test.ts",
 ];
 
 export default defineConfig({

@@ -51,12 +51,7 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
 
-          node -e "
-            const fs = require('fs');
-            const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            p.version = process.argv[1];
-            fs.writeFileSync('package.json', JSON.stringify(p, null, '\t') + '\n');
-          " "$VERSION"
+          node ci/set-version.mjs "$VERSION"
           npm install --package-lock-only
 
           npm pack --ignore-scripts
@@ -67,7 +62,7 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add package.json package-lock.json plugin/.claude-plugin/plugin.json
           git commit -m "release: v$VERSION"
           git tag -a "v$VERSION" -m "v$VERSION"
           git push origin HEAD --tags
@@ -78,6 +73,16 @@ jobs:
           # Pinned to 11: npm 12 requires Node >= 22 and refuses to install here.
           npm install -g npm@11
           npm publish --ignore-scripts --access public --provenance
+
+
+      # `uses: retif/claudecode-linter@v2` resolves this tag. It moves only after
+      # the publish, because the action runs the npm package at this version.
+      - name: Move the major version tag
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          MAJOR="v${VERSION%%.*}"
+          git tag -f "$MAJOR"
+          git push -f origin "$MAJOR"
 
       - name: Create GitHub Release
         env:

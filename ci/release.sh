@@ -16,26 +16,21 @@ NPM_REGISTRY="https://$GITEA_HOST/api/packages/$CI_REPO_OWNER/npm"
 echo "==> Preparing release v$VERSION"
 
 # Bump package.json version
-node -e "
-  const fs = require('fs');
-  const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  p.version = process.argv[1];
-  fs.writeFileSync('package.json', JSON.stringify(p, null, '\t') + '\n');
-" "$VERSION"
+node ci/set-version.mjs "$VERSION"
 npm install --package-lock-only
 
 # Prepend changelog entry
 if [ -f CHANGELOG.md ]; then
-  tail -n +2 CHANGELOG.md > CHANGELOG_OLD.md
-  echo "# Changelog" > CHANGELOG.md
-  echo "" >> CHANGELOG.md
-  cat CHANGELOG_ENTRY.md >> CHANGELOG.md
-  cat CHANGELOG_OLD.md >> CHANGELOG.md
-  rm CHANGELOG_OLD.md
+	tail -n +2 CHANGELOG.md >CHANGELOG_OLD.md
+	echo "# Changelog" >CHANGELOG.md
+	echo "" >>CHANGELOG.md
+	cat CHANGELOG_ENTRY.md >>CHANGELOG.md
+	cat CHANGELOG_OLD.md >>CHANGELOG.md
+	rm CHANGELOG_OLD.md
 else
-  echo "# Changelog" > CHANGELOG.md
-  echo "" >> CHANGELOG.md
-  cat CHANGELOG_ENTRY.md >> CHANGELOG.md
+	echo "# Changelog" >CHANGELOG.md
+	echo "" >>CHANGELOG.md
+	cat CHANGELOG_ENTRY.md >>CHANGELOG.md
 fi
 
 echo "--- CHANGELOG preview ---"
@@ -62,7 +57,7 @@ git push "$PUSH_URL" HEAD:$CI_COMMIT_BRANCH --tags
 echo "==> Publishing to $NPM_REGISTRY via ci/ scriptset..."
 VERSION="$VERSION" bash ci/stage.sh
 VERSION="$VERSION" bash ci/publish.sh
-TARBALL=$(cat .stage/.last-tarball)        # absolute path to the staged .tgz
+TARBALL=$(cat .stage/.last-tarball) # absolute path to the staged .tgz
 TARBALL_NAME=$(basename "$TARBALL")
 echo "Published $TARBALL_NAME to $NPM_REGISTRY"
 
@@ -87,21 +82,21 @@ RELEASE_BODY=$(node -e "
 
 echo "==> Creating Gitea release v$VERSION..."
 curl -sf -X POST \
-  -H "Authorization: token $REGISTRY_TOKEN" \
-  -H "Content-Type: application/json" \
-  "$GITEA_API/repos/$REPO_PATH/releases" \
-  -d "{\"tag_name\":\"v$VERSION\",\"name\":\"v$VERSION\",\"body\":$RELEASE_BODY}"
+	-H "Authorization: token $REGISTRY_TOKEN" \
+	-H "Content-Type: application/json" \
+	"$GITEA_API/repos/$REPO_PATH/releases" \
+	-d "{\"tag_name\":\"v$VERSION\",\"name\":\"v$VERSION\",\"body\":$RELEASE_BODY}"
 
 RELEASE_ID=$(curl -sf \
-  -H "Authorization: token $REGISTRY_TOKEN" \
-  "$GITEA_API/repos/$REPO_PATH/releases/tags/v$VERSION" \
-  | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>console.log(JSON.parse(d).id))")
+	-H "Authorization: token $REGISTRY_TOKEN" \
+	"$GITEA_API/repos/$REPO_PATH/releases/tags/v$VERSION" |
+	node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>console.log(JSON.parse(d).id))")
 
 echo "==> Attaching $TARBALL_NAME (release $RELEASE_ID)..."
 curl -sf -X POST \
-  -H "Authorization: token $REGISTRY_TOKEN" \
-  -F "attachment=@$TARBALL;type=application/gzip" \
-  "$GITEA_API/repos/$REPO_PATH/releases/$RELEASE_ID/assets?name=$TARBALL_NAME"
+	-H "Authorization: token $REGISTRY_TOKEN" \
+	-F "attachment=@$TARBALL;type=application/gzip" \
+	"$GITEA_API/repos/$REPO_PATH/releases/$RELEASE_ID/assets?name=$TARBALL_NAME"
 
 # Cleanup CI-only files
 rm -f CHANGELOG_ENTRY.md .claude-code-version *.tgz "$HOME/.npmrc"

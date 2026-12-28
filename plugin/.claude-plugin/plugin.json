@@ -1,0 +1,13 @@
+{
+	"name": "claudecode-linter",
+	"version": "2.1.358",
+	"description": "Lints Claude Code plugins and config right after Claude edits them: plugin.json, skills, agents, commands, hooks, MCP servers and settings.",
+	"author": {
+		"name": "retif",
+		"url": "https://github.com/retif"
+	},
+	"homepage": "https://github.com/retif/claudecode-linter",
+	"repository": "https://github.com/retif/claudecode-linter",
+	"license": "MIT",
+	"keywords": ["linter", "plugin-development", "validation", "skills", "hooks", "mcp"]
+}

@@ -1,0 +1,19 @@
+{
+	"name": "claudecode-linter",
+	"owner": {
+		"name": "retif",
+		"url": "https://github.com/retif"
+	},
+	"metadata": {
+		"description": "The claudecode-linter plugin: lint Claude Code plugins and config from inside Claude Code."
+	},
+	"plugins": [
+		{
+			"name": "claudecode-linter",
+			"source": "./plugin",
+			"description": "Lints plugin.json, skills, agents, commands, hooks, MCP and settings files right after Claude edits them, and on request with /claudecode-linter:lint.",
+			"category": "development",
+			"homepage": "https://github.com/retif/claudecode-linter"
+		}
+	]
+}
