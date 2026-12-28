@@ -60,7 +60,7 @@ npx claudecode-linter path/          # run without installing
 npm install -g claudecode-linter     # or install it: claudecode-linter path/
 ```
 
-Node 18 or later. [Container images](#running-on-untrusted-plugins) are published too.
+Node 20 or later. [Container images](#running-on-untrusted-plugins) are published too.
 
 ### GitHub Action
 
@@ -122,7 +122,7 @@ Run these one at a time, each as its own message:
 
 There is nothing else to start: the plugin lints each `plugin.json`, `SKILL.md`, agent, command, `hooks.json`, `.mcp.json`, `settings.json` or `CLAUDE.md` right after Claude writes it, and hands any error back to Claude to fix. `/claudecode-linter:lint [path] [--fix]` lints on request.
 
-It needs Node 18 or later with `npx` on your `PATH`, and network access the first time, to download the linter. A `claudecode-linter` already on your `PATH` is used instead, so keep a global install current. Requirements, updating and switches are in [`plugin/README.md`](plugin/README.md).
+It needs Node 20 or later with `npx` on your `PATH`, and network access the first time, to download the linter. A `claudecode-linter` already on your `PATH` is used instead, so keep a global install current. Requirements, updating and switches are in [`plugin/README.md`](plugin/README.md).
 
 ## How it differs from `claude plugin validate`
 

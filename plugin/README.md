@@ -35,7 +35,7 @@ After a terminal install, a session that was already open needs `/reload-plugins
 
 ## Requirements
 
-- **Node 18 or later, with `npx` on your `PATH`.**
+- **Node 20 or later, with `npx` on your `PATH`.**
 - **Network access the first time**, so that `npx` can download the linter from npm. Later runs use npm's cache.
 - **A `claudecode-linter` already on your `PATH` is used instead** of the npm package. An old global install therefore means old rules: update it with `npm install -g claudecode-linter@latest`, or remove it.
 
