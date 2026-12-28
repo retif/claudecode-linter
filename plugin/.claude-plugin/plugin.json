@@ -1,6 +1,6 @@
 {
 	"name": "claudecode-linter",
-	"version": "2.1.358-patch.2",
+	"version": "2.1.358-patch.3",
 	"description": "Lints Claude Code plugins and config right after Claude edits them: plugin.json, skills, agents, commands, hooks, MCP servers and settings.",
 	"author": {
 		"name": "retif",

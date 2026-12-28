@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.358-patch.3 (2026-12-28)
+
+Patch release for v2.1.358.
+
+Adds a GitHub Action with pull-request annotations (--output github), pre-commit hooks, and a Claude Code plugin that lints plugin and config files as Claude writes them.
+
+
 ## 2.1.358 (2026-12-27)
 
 Synced with Claude Code v2.1.358.
