@@ -8,7 +8,7 @@
 #   gitea  = git.oleks.space/oleks/claudecode-linter   (private; where PRs merge)
 #   github = github.com/retif/claudecode-linter        (public;  where npmjs releases are cut from)
 #
-# `.github/workflows/{release,patch-release}.yml` both check out GITHUB and publish
+# `.github/workflows/release.yml` (sync and patch releases) checks out GITHUB and publishes
 # to npmjs.org. Nothing pushes gitea main -> github main. So a PR merged on Gitea is
 # invisible to every pipeline that could ship it — with no error, no warning and no
 # stale marker. Three fixes (#12, #13, #14) sat inert this way while

@@ -244,7 +244,7 @@ Next Claude Code release (e.g., `2.1.70`) supersedes all patches.
 CI pipelines automate releases:
 
 - **Full release** (`.github/workflows/release.yml`): Cron every 6h + manual. Checks npm for new Claude Code version → extract → generate → build → test → bump → changelog → tag → publish to npmjs → GitHub Release.
-- **Patch release** (`.github/workflows/patch-release.yml`): Manual `workflow_dispatch` with reason. Auto-increments `-patch.N` suffix from existing tags → build → test → bump → tag → publish to npmjs → GitHub Release.
+- **Patch release**: the same workflow, `gh workflow run release.yml -f patch_reason="<what it fixes>"`. Auto-increments the `-patch.N` suffix from existing tags → build → test → bump → tag → publish to npmjs → GitHub Release. It is a mode of `release.yml` and not a workflow of its own because npm trusted publishing accepts one workflow file per package; the old `patch-release.yml` failed with `ENEEDAUTH` (gitea#62).
 - **Gitea release** (`.woodpecker/release.yml`): Manual trigger. Same full-release flow but publishes to Gitea npm registry and creates Gitea release.
 
 **These pipelines are not a chain.** Both npmjs-publishing workflows check out
@@ -254,7 +254,7 @@ and indefinitely. The Woodpecker pipeline builds from Gitea but publishes to the
 Gitea npm registry, which consumers do not install from. Before claiming a fix is
 live, run `git rev-list --left-right --count origin/main...gitea/main` (want `0 0`)
 and check `npm view claudecode-linter version`. Full procedure — including the
-`patch-release.yml` escape hatch for fix-only changes and the emmett nix pin bump —
+`patch_reason` escape hatch for fix-only changes and the emmett nix pin bump —
 in [`docs/RELEASING.md`](docs/RELEASING.md).
 
 **`origin` also moves on its own, so `0 0` is time-sensitive** (gitea#38). Two

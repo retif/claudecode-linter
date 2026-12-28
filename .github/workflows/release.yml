@@ -10,6 +10,11 @@ on:
         required: false
         default: "false"
         type: boolean
+      patch_reason:
+        description: "Cut a linter-only patch release (X.Y.Z-patch.N) instead of syncing with Claude Code. Say what it fixes."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -34,9 +39,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # A patch release lives in this workflow, not in one of its own, because
+      # npm trusted publishing accepts exactly one workflow file per package.
+      # The separate patch-release.yml failed with ENEEDAUTH for that reason.
       - name: Check for new version
         id: check
+        env:
+          PATCH_REASON: ${{ inputs.patch_reason }}
         run: |
+          if [ -n "$PATCH_REASON" ]; then
+            git fetch --quiet --tags origin
+            BASE=$(node -p "require('./package.json').version.replace(/-patch\.\d+$/, '')")
+            LAST=$(git tag --list "v${BASE}-patch.*" --sort=-v:refname | head -1 | grep -oP 'patch\.\K\d+' || echo 0)
+            PATCH_VERSION="${BASE}-patch.$((LAST + 1))"
+            {
+              echo "latest=$PATCH_VERSION"
+              echo "base=$BASE"
+              echo "patch=true"
+              echo "skip=false"
+            } >> "$GITHUB_OUTPUT"
+            echo "Patch release: $PATCH_VERSION"
+            exit 0
+          fi
+          echo "patch=false" >> "$GITHUB_OUTPUT"
           LATEST=$(npm view @anthropic-ai/claude-code version)
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
           echo "Latest Claude Code: $LATEST"
@@ -51,7 +76,7 @@ jobs:
           fi
 
       - name: Fetch schemastore.org schemas
-        if: steps.check.outputs.skip == 'false'
+        if: steps.check.outputs.skip == 'false' && steps.check.outputs.patch != 'true'
         # gitea#6: pull canonical Claude Code JSON schemas from
         # schemastore.org and commit them so the linter ships with both
         # the Zod-extracted contracts (runtime truth) and the schemastore
@@ -64,7 +89,7 @@ jobs:
         run: npx tsx scripts/fetch-schemastore.ts
 
       - name: Extract contracts
-        if: steps.check.outputs.skip == 'false'
+        if: steps.check.outputs.skip == 'false' && steps.check.outputs.patch != 'true'
         env:
           FORCE_CONTRACTS: ${{ inputs.force_contracts && '1' || '0' }}
         # --version pins the extractor to the release this job already resolved.
@@ -96,8 +121,23 @@ jobs:
 
       - name: Prepare release
         if: steps.check.outputs.skip == 'false'
+        env:
+          PATCH_REASON: ${{ inputs.patch_reason }}
         run: |
           VERSION="${{ steps.check.outputs.latest }}"
+
+          # A sync gets its changelog entry from the extractor. A patch has
+          # none, so write one from the reason given.
+          if [ "${{ steps.check.outputs.patch }}" = "true" ]; then
+            {
+              echo "## $VERSION ($(date -u +%F))"
+              echo ""
+              echo "Patch release for v${{ steps.check.outputs.base }}."
+              echo ""
+              printf '%s\n' "$PATCH_REASON"
+              echo ""
+            } > CHANGELOG_ENTRY.md
+          fi
 
           # Bump package.json version
           node ci/set-version.mjs "$VERSION"
@@ -130,7 +170,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "release: sync with Claude Code v$VERSION"
+          if [ "${{ steps.check.outputs.patch }}" = "true" ]; then
+            MESSAGE="release: v$VERSION"
+          else
+            MESSAGE="release: sync with Claude Code v$VERSION"
+          fi
+          git diff --cached --quiet || git commit -m "$MESSAGE"
           git tag -a "v$VERSION" -m "v$VERSION" 2>/dev/null || echo "tag v$VERSION already exists"
           git push origin HEAD || true
           git push origin "v$VERSION" || true
@@ -141,8 +186,11 @@ jobs:
           # Trusted publishing (OIDC) needs npm >= 11.5.1; setup-node's Node 22 ships npm 10.
           # Pinned to 11: npm 12 requires Node >= 22 and refuses to install here.
           npm install -g npm@11
-          npm publish --ignore-scripts --access public --provenance
-
+          # --tag is explicit because npm 11 refuses to publish a prerelease
+          # version (X.Y.Z-patch.N) without one. `latest` is npm's default for
+          # every other version, and is what lets `npx claudecode-linter` pick
+          # up a patch.
+          npm publish --ignore-scripts --access public --provenance --tag latest
 
       # `uses: retif/claudecode-linter@v2` resolves this tag. It moves only after
       # the publish, because the action runs the npm package at this version.

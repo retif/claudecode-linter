@@ -1,6 +1,6 @@
 name: Docker images
 
-# Reusable: called as the final step of the release / patch-release workflows
+# Reusable: called as the final step of the release workflow
 # so image publishing is part of the same run, not a separate event-triggered
 # process. Also dispatchable on its own for a manual rebuild.
 on:

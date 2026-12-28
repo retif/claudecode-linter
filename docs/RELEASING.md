@@ -18,7 +18,7 @@ single chain:
 | Pipeline | Runs on | Checks out | Publishes to |
 |---|---|---|---|
 | `.github/workflows/release.yml` | GitHub Actions (cron 6h + manual) | `origin` | **npmjs.org** |
-| `.github/workflows/patch-release.yml` | GitHub Actions (manual only) | `origin` | **npmjs.org** |
+| `.github/workflows/release.yml` with `-f patch_reason=…` | GitHub Actions (manual only) | `origin` | **npmjs.org** |
 | `.woodpecker/release.yml` | Woodpecker (manual) | `gitea` | Gitea npm registry |
 
 Both pipelines that publish to **npmjs.org check out `origin`**. Nothing pushes
@@ -186,7 +186,7 @@ That is by design (the version tracks Claude Code), but it means a fix-only
 change has **no automatic path to release at all**. It would otherwise sit until
 Anthropic happens to ship a new version, then get published incidentally.
 
-The deliberate escape hatch is `patch-release.yml`, which cuts a `-patch.N`
+The deliberate escape hatch is `release.yml` run with a `patch_reason`, which cuts a `-patch.N`
 pre-release (`2.1.231-patch.1`, `2.1.231-patch.2`, …). Pre-releases sort below
 the base version but still satisfy `^2.1.x`.
 
@@ -202,8 +202,8 @@ git push origin gitea/main:main                                # publish to upst
 #   .github/workflows/**" above — push over SSH.
 
 # 2. Cut the patch release (publishes to npmjs + creates a GitHub Release).
-gh workflow run patch-release.yml -f reason="fix #NN: <what it fixes>"
-gh run watch "$(gh run list --workflow=patch-release.yml -L1 --json databaseId -q '.[0].databaseId')"
+gh workflow run release.yml -f patch_reason="fix #NN: <what it fixes>"
+gh run watch "$(gh run list --workflow=release.yml -L1 --json databaseId -q '.[0].databaseId')"
 
 # 3. Confirm it is actually on npm before touching the fleet.
 npm view claudecode-linter version
