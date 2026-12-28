@@ -1,0 +1,20 @@
+# Hooks for https://pre-commit.com. Both lint the whole repository, not only
+# the staged files: several rules follow references between files (a hook
+# script, a skill an agent names, a CLAUDE.md import).
+- id: claudecode-linter
+  name: claudecode-linter
+  description: Lint Claude Code plugins and config against the schemas Claude Code enforces.
+  entry: claudecode-linter
+  language: node
+  pass_filenames: false
+  require_serial: true
+  files: &artifacts '(^|/)(\.claude-plugin/(plugin|marketplace)\.json|skills/[^/]+/SKILL\.md|agents/[^/]+\.md|commands/.+\.md|hooks/hooks\.json|\.?mcp\.json|settings(\.local)?\.json|CLAUDE\.md|\.lsp\.json|monitors/monitors\.json|keybindings\.json|\.claudecode-lint\.ya?ml)$'
+
+- id: claudecode-linter-fix
+  name: claudecode-linter --fix
+  description: Fix what claudecode-linter can fix mechanically, then report what is left.
+  entry: claudecode-linter --fix
+  language: node
+  pass_filenames: false
+  require_serial: true
+  files: *artifacts

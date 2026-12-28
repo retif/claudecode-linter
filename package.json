@@ -21,7 +21,8 @@
 		"extract-plugin-schema": "tsx scripts/extract-plugin-schema.ts",
 		"fetch-module-replacements": "tsx scripts/fetch-module-replacements.ts",
 		"fetch-schemastore": "tsx scripts/fetch-schemastore.ts",
-		"generate-contracts": "tsx scripts/generate-contracts.ts"
+		"generate-contracts": "tsx scripts/generate-contracts.ts",
+		"prepare": "node -e \"const f=require('fs');if(f.existsSync('src')&&f.existsSync('node_modules/typescript')&&!f.existsSync('dist/index.js'))require('child_process').execSync('npm run build',{stdio:'inherit'})\""
 	},
 	"files": [
 		"dist/**/*.js",
@@ -40,16 +41,25 @@
 	],
 	"keywords": [
 		"claude-code",
+		"claude-code-plugin",
 		"claude",
 		"anthropic",
 		"plugin",
+		"plugin-validator",
 		"skills",
+		"skill-md",
 		"agents",
 		"hooks",
 		"mcp",
+		"claude-md",
 		"json-schema",
 		"linter",
+		"lint",
+		"validator",
 		"fixer",
+		"formatter",
+		"pre-commit",
+		"github-action",
 		"cli"
 	],
 	"repository": {
